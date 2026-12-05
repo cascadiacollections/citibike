@@ -41,7 +41,10 @@ requestAnimationFrame(function () {
 });
 
 function whenHeroVisible(run) {
-  if (!window.IntersectionObserver) return run();
+  if (!window.IntersectionObserver) {
+    run();
+    return;
+  }
   // With scroll-behavior: smooth, a load that targets a section below the
   // hero starts at the top and scrolls away, so the hero is on screen for a
   // moment. Only then, ask for it to stay put before counting it as visible.
@@ -62,7 +65,7 @@ function linksBelowHero() {
   var target = null;
   try {
     target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
-  } catch (err) {
+  } catch {
     return false;
   }
   return !!target && !hero.contains(target);
@@ -84,6 +87,7 @@ function bindCopy() {
       copyState.textContent = 'Copied';
       announce('Copied');
       setTimeout(function () { copyState.textContent = 'Copy'; }, 2000);
+      return;
     }).catch(function () {
       copyState.textContent = 'Copy the command above';
       announce('Copy failed. Select the command and copy it by hand.');
@@ -176,6 +180,7 @@ function loadSnapshot() {
       if (hasWebGL() && !saveDataOn()) scheduleScene();
       else markStatic();
       startPolling();
+      return;
     })
     .catch(function () {
       mode = 'missing';
@@ -188,7 +193,7 @@ function hasWebGL() {
   try {
     var probe = document.createElement('canvas');
     return !!(probe.getContext('webgl2') || probe.getContext('webgl'));
-  } catch (err) {
+  } catch {
     return false;
   }
 }
@@ -197,15 +202,18 @@ function markStatic() {
   hero.classList.add('no-webgl');
 }
 
+function startScene() {
+  initScene().catch(markStatic);
+}
+
 function scheduleScene() {
-  var go = function () { initScene().catch(markStatic); };
-  if (window.requestIdleCallback) window.requestIdleCallback(go, { timeout: 1200 });
-  else setTimeout(go, 180);
+  if (window.requestIdleCallback) window.requestIdleCallback(startScene, { timeout: 1200 });
+  else setTimeout(startScene, 180);
 }
 
 function initScene() {
   return import('../vendor/three-r187.min.js').then(function (three) {
-    buildScene(three);
+    return buildScene(three);
   });
 }
 
@@ -255,7 +263,7 @@ function buildScene(three) {
   var renderer;
   try {
     renderer = new WebGLRenderer({ canvas: canvas, antialias: false, alpha: false, powerPreference: 'low-power' });
-  } catch (err) {
+  } catch {
     markStatic();
     return;
   }
@@ -694,7 +702,7 @@ function nearestFoot(xs, zs, span) {
   var count = xs.length;
   for (var i = 0; i < count; i++) {
     var key = Math.floor(xs[i] / cell) + ',' + Math.floor(zs[i] / cell);
-    var bucket = grid.get(key);
+    let bucket = grid.get(key);
     if (bucket) bucket.push(i);
     else grid.set(key, [i]);
   }
@@ -705,7 +713,7 @@ function nearestFoot(xs, zs, span) {
     var best = Infinity;
     for (var dx = -1; dx <= 1; dx++) {
       for (var dz = -1; dz <= 1; dz++) {
-        var bucket = grid.get((gx + dx) + ',' + (gz + dz));
+        let bucket = grid.get((gx + dx) + ',' + (gz + dz));
         if (!bucket) continue;
         for (var b = 0; b < bucket.length; b++) {
           var j = bucket[b];
@@ -717,8 +725,8 @@ function nearestFoot(xs, zs, span) {
     }
     if (best < Infinity) dists.push(best);
   }
-  dists.sort(function (p, q) { return p - q; });
-  var typical = dists.length ? dists[Math.floor(dists.length * 0.2)] : span / 80;
+  var ordered = dists.toSorted(function (p, q) { return p - q; });
+  var typical = ordered.length ? ordered[Math.floor(ordered.length * 0.2)] : span / 80;
   return Math.max(span / 420, Math.min(typical * 0.42, span / 90));
 }
 
@@ -773,7 +781,7 @@ function noteInteraction() {
 function tick() {
   if (inflight || !canPoll()) return;
   inflight = true;
-  fetch(STATUS_WORKER_URL, { headers: { Accept: 'application/json' }, cache: 'no-cache' })
+  void fetch(STATUS_WORKER_URL, { headers: { Accept: 'application/json' }, cache: 'no-cache' })
     .then(function (res) {
       if (!res.ok) throw new Error('HTTP ' + res.status);
       return res.json();
@@ -789,6 +797,7 @@ function tick() {
       else applyStatsOnly(body.s);
       renderFreshness();
       arm(jitter(POLL_MS));
+      return;
     })
     .catch(function () {
       pollFailures++;

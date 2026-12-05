@@ -45,7 +45,7 @@ function open(file) {
   try {
     DatabaseSync = require('node:sqlite').DatabaseSync;
   } catch (e) {
-    throw new Error('This example needs node:sqlite, which ships with Node 22.13 and later.');
+    throw new Error('This example needs node:sqlite, which ships with Node 22.13 and later.', { cause: e });
   }
   var db = new DatabaseSync(file);
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');

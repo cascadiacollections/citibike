@@ -91,11 +91,11 @@ function palettize(width, height, rgba) {
   }
   var plte = Buffer.alloc(colors.length * 3);
   var trns = Buffer.alloc(colors.length);
-  colors.forEach(function (key, i) {
-    plte[i * 3] = key >>> 24;
-    plte[i * 3 + 1] = (key >>> 16) & 0xff;
-    plte[i * 3 + 2] = (key >>> 8) & 0xff;
-    trns[i] = key & 0xff;
+  colors.forEach(function (color, i) {
+    plte[i * 3] = color >>> 24;
+    plte[i * 3 + 1] = (color >>> 16) & 0xff;
+    plte[i * 3 + 2] = (color >>> 8) & 0xff;
+    trns[i] = color & 0xff;
   });
   return { raw: raw, plte: plte, trns: trns };
 }

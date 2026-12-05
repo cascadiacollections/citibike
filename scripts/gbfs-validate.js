@@ -258,7 +258,7 @@ function readBaseline(file) {
   try {
     parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
   } catch (error) {
-    throw new Error('Could not read ' + file + '. Run npm run gbfs:baseline.');
+    throw new Error('Could not read ' + file + '. Run npm run gbfs:baseline.', { cause: error });
   }
   if (!parsed || !Array.isArray(parsed.shapes)) {
     throw new Error(file + ' has no shapes array.');
@@ -408,6 +408,7 @@ function main() {
       summary.push('');
     }
     writeSummary(summary.join('\n'));
+    return;
   }).catch(function (error) {
     fail(error && error.message ? error.message : 'validation() failed');
   });

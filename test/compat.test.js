@@ -77,11 +77,11 @@ describe('2.x compatibility', () => {
       data.results.forEach((s) => {
         const expected = data.results.filter((o) => o !== s).map((o) => {
           return { id: o.id, distance: Citibike.distance(s, o) / MILES };
-        }).sort((a, b) => a.distance - b.distance).slice(0, 5);
+        }).toSorted((a, b) => a.distance - b.distance).slice(0, 5);
 
         assert.equal(s.nearbyStations.length, 5);
         s.nearbyStations.forEach((n, i) => {
-          assert.deepEqual(Object.keys(n).sort(), ['distance', 'id']);
+          assert.deepEqual(Object.keys(n).toSorted(), ['distance', 'id']);
           assert.equal(typeof n.id, 'number');
           assert.equal(n.id, expected[i].id);
           approximately(n.distance, expected[i].distance, 1e-9);

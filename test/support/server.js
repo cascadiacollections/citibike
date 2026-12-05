@@ -20,14 +20,16 @@ function start(routes) {
     var route = routes[req.url.split('?')[0]];
     if (!route) {
       res.writeHead(404, { 'Content-Type': 'text/plain' });
-      return res.end('not found');
+      res.end('not found');
+      return;
     }
     if (route.hang) return; // never respond; used for timeout tests
     res.writeHead(route.status || 200, { 'Content-Type': 'application/json' });
     if (route.drop) {
       // send part of the body, then kill the socket mid-response
       res.write(route.drop);
-      return setTimeout(function() { res.socket.destroy(); }, 10);
+      setTimeout(function() { res.socket.destroy(); }, 10);
+      return;
     }
     res.end(typeof route.body === 'function' ? route.body() : route.body);
   });
@@ -61,6 +63,10 @@ function rejected(promise) {
   }, function(error) {
     return error;
   });
+}
+
+function feed(stations) {
+  return JSON.stringify({ last_updated: 1761955230, ttl: 60, version: '1.1', data: { stations: stations } });
 }
 
 /**
@@ -98,9 +104,6 @@ function city(count) {
       is_returning: 1,
       last_reported: 1761955000 + i
     });
-  }
-  function feed(stations) {
-    return JSON.stringify({ last_updated: 1761955230, ttl: 60, version: '1.1', data: { stations: stations } });
   }
   return { information: feed(information), status: feed(status) };
 }

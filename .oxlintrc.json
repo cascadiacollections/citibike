@@ -1,0 +1,80 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+
+  // `plugins` replaces the default set, so the defaults are listed again.
+  // promise: the public API is promises, with a callback layer on top.
+  // node: this package runs on Node and ships a Worker that uses the same APIs.
+  "plugins": ["eslint", "typescript", "unicorn", "oxc", "promise", "node"],
+
+  // correctness is Oxlint's default and stays on as errors.
+  // suspicious and perf are the extra categories that pay off in a TypeScript
+  // library (bad assertions, dropped promises, accidental mutations, wasted
+  // copies). style, pedantic, restriction and nursery are left off: they are
+  // opinionated or unstable, and this repo has no formatter to match them.
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error",
+    "perf": "error"
+  },
+
+  // src/ is a TS project (tsconfig.json). oxlint-tsgolint runs the type-aware
+  // typescript rules. typeCheck stays off: `npm test` already type-checks with tsc.
+  "options": {
+    "typeAware": true
+  },
+
+  "env": {
+    "node": true,
+    "es2024": true
+  },
+
+  "ignorePatterns": [
+    // tsc output. Gitignored as well; listed so passing the path explicitly cannot lint it.
+    "lib/**",
+    "coverage/**",
+    // Vendored three.js. Minified names are skipped automatically; this keeps the directory out.
+    "site/vendor/**",
+    // Type-level fixtures. They import the package name "citibike", which resolves
+    // only while scripts/typecheck.js has staged lib/ under test/types/node_modules.
+    // `npm run test:types` type-checks them with tsc. Linting them here would treat
+    // those unresolved names as error types, and `void expr` is how a fixture marks
+    // a value as intentionally read.
+    "test/types/**"
+  ],
+
+  "rules": {
+    // _cache and _pending are the client's private maps, defined with
+    // Object.defineProperty so they stay off the enumerable public shape.
+    // _onMouseWheel is OrbitControls' own handler, which the docs page rebinds
+    // so a normal scroll still moves the page.
+    "eslint/no-underscore-dangle": ["error", {
+      "allow": ["_cache", "_pending", "_onMouseWheel"]
+    }],
+
+    // A chain's last then() in this repo is a side effect: deliver a callback,
+    // finish a CLI run, or update the page. A then() that drops a value before
+    // another then() is still an error.
+    "promise/always-return": ["error", { "ignoreLastCallback": true }]
+  },
+
+  "overrides": [
+    {
+      // Each iteration waits on a shared server, file or cache and asserts the
+      // result before the next one. Running those requests together would test
+      // something else. The rule stays on outside the test suite.
+      "files": ["test/**/*.{js,mjs,cjs}"],
+      "rules": {
+        "eslint/no-await-in-loop": "off"
+      }
+    },
+    {
+      // `i` is the station index in the hero scene, used as a for-loop binding
+      // and as the parameter of the nested painters in the same function.
+      // Those refer to the same index. Other shadowed names are still errors.
+      "files": ["site/assets/hero.js"],
+      "rules": {
+        "eslint/no-shadow": ["error", { "allow": ["i"] }]
+      }
+    }
+  ]
+}

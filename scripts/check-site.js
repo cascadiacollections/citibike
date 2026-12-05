@@ -26,7 +26,7 @@ function walk(dir) {
   }, []);
 }
 
-var pages = walk(siteDir).filter(function (f) { return /\.html$/.test(f) && path.basename(f) !== 'og-image.html'; });
+var pages = walk(siteDir).filter(function (f) { return f.endsWith('.html') && path.basename(f) !== 'og-image.html'; });
 var errors = [];
 var externals = {};
 var idCache = {};
@@ -44,7 +44,7 @@ function ids(file) {
 function resolve(fromFile, urlPath, absolute) {
   var target = path.resolve(absolute ? siteDir : path.dirname(fromFile), urlPath);
   if (urlPath === '' ) return fromFile;
-  if (/\/$/.test(urlPath) || (fs.existsSync(target) && fs.statSync(target).isDirectory())) {
+  if (urlPath.endsWith('/') || (fs.existsSync(target) && fs.statSync(target).isDirectory())) {
     target = path.join(target, 'index.html');
   }
   return target;
@@ -77,7 +77,7 @@ pages.forEach(function (file) {
     var target = resolve(file, parts[0], absolute);
     if (!fs.existsSync(target)) {
       errors.push(rel + ': broken link "' + url + '"');
-    } else if (parts[1] && /\.html$/.test(target) && !ids(target)[parts[1]]) {
+    } else if (parts[1] && target.endsWith('.html') && !ids(target)[parts[1]]) {
       errors.push(rel + ': "' + url + '" points at a missing #' + parts[1]);
     }
     return '';
@@ -88,7 +88,10 @@ pages.forEach(function (file) {
 var sitemap = fs.readFileSync(path.join(siteDir, 'sitemap.xml'), 'utf8');
 var urls = (sitemap.match(/<loc>([^<]+)<\/loc>/g) || []).map(function (s) { return s.replace(/<\/?loc>/g, ''); });
 urls.concat(['og-image.png'].map(function (p) { return BASE + p; })).forEach(function (u) {
-  if (u.indexOf(BASE) !== 0) return errors.push('sitemap: unexpected URL ' + u);
+  if (u.indexOf(BASE) !== 0) {
+    errors.push('sitemap: unexpected URL ' + u);
+    return;
+  }
   var local = u.slice(BASE.length);
   var target = path.join(siteDir, local, /(^|\/)$/.test(local) ? 'index.html' : '');
   if (!fs.existsSync(target)) errors.push('sitemap/meta: ' + u + ' has no file');
@@ -237,7 +240,7 @@ function checkStatusWorker() {
   // One assignment in the whole site, so deploy is a one-line edit.
   var assignments = 0;
   walk(siteDir).forEach(function (file) {
-    if (!/\.js$/.test(file) || file.indexOf(path.sep + 'vendor' + path.sep) !== -1) return;
+    if (!file.endsWith('.js') || file.indexOf(path.sep + 'vendor' + path.sep) !== -1) return;
     var found = fs.readFileSync(file, 'utf8').match(/STATUS_WORKER_URL\s*=/g);
     if (found) assignments += found.length;
   });
@@ -284,10 +287,10 @@ function checkVendor() {
   // Keep that list exact: a missing entry costs a round trip, a stale one a wasted fetch.
   var imported = ['hero.js'].concat((hero.match(/^import [^;]*? from '\.\/[^']+';/gm) || []).map(function (line) {
     return /'\.\/([^']+)'/.exec(line)[1];
-  })).sort();
+  })).toSorted();
   var preloaded = (head.match(/<link rel="modulepreload" href="assets\/[^"]+"/g) || []).map(function (tag) {
     return /assets\/([^"]+)/.exec(tag)[1];
-  }).sort();
+  }).toSorted();
   if (imported.join(' ') !== preloaded.join(' ')) {
     fail('modulepreload links (' + preloaded.join(', ') + ') do not match hero.js and its imports (' + imported.join(', ') + ')');
   }
@@ -419,15 +422,17 @@ async function main() {
   await checkLogic();
   if (!checkExternal) return done();
 
-var list = Object.keys(externals);
-var pending = list.length;
-if (!pending) return done();
-list.forEach(function (u) {
-  fetch(u, { method: 'GET', redirect: 'follow', headers: { 'User-Agent': 'citibike-site-check' } })
-    .then(function (r) { if (!r.ok && r.status !== 403) errors.push(externals[u] + ': ' + u + ' returned ' + r.status); })
-    .catch(function (e) { errors.push(externals[u] + ': ' + u + ' failed (' + e.message + ')'); })
-    .then(function () { if (--pending === 0) done(); });
-});
+  var list = Object.keys(externals);
+  if (!list.length) return done();
+  await Promise.all(list.map(async function (u) {
+    try {
+      var r = await fetch(u, { method: 'GET', redirect: 'follow', headers: { 'User-Agent': 'citibike-site-check' } });
+      if (!r.ok && r.status !== 403) errors.push(externals[u] + ': ' + u + ' returned ' + r.status);
+    } catch (e) {
+      errors.push(externals[u] + ': ' + u + ' failed (' + e.message + ')');
+    }
+  }));
+  done();
 }
 
 main().catch(function (err) {

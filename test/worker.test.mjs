@@ -135,58 +135,58 @@ describe('compactStatus()', () => {
 });
 
 describe('handle()', () => {
-  let worker;
+  let app;
 
   beforeEach((t) => {
-    worker = harness(t);
+    app = harness(t);
   });
 
   describe('routing', () => {
     it('should answer OPTIONS with CORS headers and no upstream request', async () => {
-      const response = await worker.request('/station_status', { method: 'OPTIONS' });
+      const response = await app.request('/station_status', { method: 'OPTIONS' });
       assert.equal(response.status, 204);
       assert.equal(response.body, null);
       assert.equal(response.headers.get('cache-control'), 'public, max-age=86400');
       assertCors(response);
-      assert.equal(worker.calls.length, 0);
+      assert.equal(app.calls.length, 0);
     });
 
     it('should answer OPTIONS on any path', async () => {
-      assert.equal((await worker.request('/anything', { method: 'OPTIONS' })).status, 204);
+      assert.equal((await app.request('/anything', { method: 'OPTIONS' })).status, 204);
     });
 
     it('should refuse methods other than GET and HEAD with 405', async () => {
       for (const method of ['POST', 'PUT', 'DELETE', 'PATCH']) {
-        const response = await worker.request('/station_status', { method: method });
+        const response = await app.request('/station_status', { method: method });
         assert.equal(response.status, 405, method);
         assert.equal(response.headers.get('cache-control'), 'no-store');
         assertCors(response);
         assert.deepEqual(await response.json(), { ok: false, error: 'method not allowed' });
       }
-      assert.equal(worker.calls.length, 0);
+      assert.equal(app.calls.length, 0);
     });
 
     it('should answer 404 for any other path without touching upstream', async () => {
       for (const path of ['/anything-else', '/station_status/', '/station_status.json', '/gbfs/en/station_status.json']) {
-        const response = await worker.request(path);
+        const response = await app.request(path);
         assert.equal(response.status, 404, path);
         assert.equal(response.headers.get('cache-control'), 'no-store');
         assertCors(response);
         assert.deepEqual(await response.json(), { ok: false, error: 'not found' });
       }
-      assert.equal(worker.calls.length, 0);
-      assert.equal(worker.cache.store.size, 0);
+      assert.equal(app.calls.length, 0);
+      assert.equal(app.cache.store.size, 0);
     });
 
     it('should never reflect the request Origin', async () => {
-      const response = await worker.request('/station_status', { headers: { Origin: 'https://evil.example' } });
+      const response = await app.request('/station_status', { headers: { Origin: 'https://evil.example' } });
       assert.equal(response.headers.get('access-control-allow-origin'), 'https://cascadiacollections.github.io');
     });
   });
 
   describe('cache miss', () => {
     it('should fetch upstream once and answer with the compact feed', async () => {
-      const response = await worker.request('/station_status');
+      const response = await app.request('/station_status');
       assert.equal(response.status, 200);
       assert.equal(response.headers.get('content-type'), 'application/json; charset=utf-8');
       assert.equal(response.headers.get('cache-control'), 'public, max-age=60');
@@ -194,49 +194,49 @@ describe('handle()', () => {
       assert.deepEqual(await response.json(), COMPACT);
 
       assert.equal(UPSTREAM, 'https://gbfs.lyft.com/gbfs/1.1/bkn/en/station_status.json');
-      assert.deepEqual(worker.calls, [[UPSTREAM, {
+      assert.deepEqual(app.calls, [[UPSTREAM, {
         headers: { Accept: 'application/json', 'User-Agent': 'citibike-status-worker' }
       }]]);
-      assert.deepEqual(worker.logged(worker.info), [{ message: 'station_status', cache: 'miss', stations: 2, t: 1761955230 }]);
-      assert.equal(worker.errors.mock.callCount(), 0);
+      assert.deepEqual(app.logged(app.info), [{ message: 'station_status', cache: 'miss', stations: 2, t: 1761955230 }]);
+      assert.equal(app.errors.mock.callCount(), 0);
     });
 
     it('should store the response under one key, whatever the path or query', async () => {
-      await worker.request('/?utm=1');
-      assert.deepEqual(Array.from(worker.cache.store.keys()), [HOST + '/station_status']);
-      const stored = worker.cache.store.get(HOST + '/station_status');
+      await app.request('/?utm=1');
+      assert.deepEqual(Array.from(app.cache.store.keys()), [HOST + '/station_status']);
+      const stored = app.cache.store.get(HOST + '/station_status');
       assert.equal(stored.status, 200);
       assert.deepEqual(await stored.clone().json(), COMPACT);
     });
 
     it('should answer HEAD with the headers and no body, and still fill the cache', async () => {
-      const response = await worker.request('/station_status', { method: 'HEAD' });
+      const response = await app.request('/station_status', { method: 'HEAD' });
       assert.equal(response.status, 200);
       assert.equal(response.body, null);
       assert.equal(response.headers.get('cache-control'), 'public, max-age=60');
       assertCors(response);
-      assert.equal(worker.cache.store.size, 1);
+      assert.equal(app.cache.store.size, 1);
 
-      assert.deepEqual(await (await worker.request('/station_status')).json(), COMPACT);
-      assert.equal(worker.calls.length, 1);
+      assert.deepEqual(await (await app.request('/station_status')).json(), COMPACT);
+      assert.equal(app.calls.length, 1);
     });
   });
 
   describe('cache hit', () => {
     it('should replay the stored response without another upstream request', async () => {
-      await worker.request('/station_status');
-      worker.upstream = () => { throw new Error('upstream must not be called on a hit'); };
+      await app.request('/station_status');
+      app.upstream = () => { throw new Error('upstream must not be called on a hit'); };
 
       for (const path of ['/station_status', '/', '/station_status?cachebust=1']) {
-        const response = await worker.request(path);
+        const response = await app.request(path);
         assert.equal(response.status, 200, path);
         assert.equal(response.headers.get('cache-control'), 'public, max-age=60');
         assert.equal(response.headers.get('content-type'), 'application/json; charset=utf-8');
         assertCors(response);
         assert.deepEqual(await response.json(), COMPACT);
       }
-      assert.equal(worker.calls.length, 1);
-      assert.deepEqual(worker.logged(worker.info).slice(1), [
+      assert.equal(app.calls.length, 1);
+      assert.deepEqual(app.logged(app.info).slice(1), [
         { message: 'station_status', cache: 'hit' },
         { message: 'station_status', cache: 'hit' },
         { message: 'station_status', cache: 'hit' }
@@ -244,41 +244,41 @@ describe('handle()', () => {
     });
 
     it('should answer HEAD from the cache with no body', async () => {
-      await worker.request('/station_status');
-      const response = await worker.request('/station_status', { method: 'HEAD' });
+      await app.request('/station_status');
+      const response = await app.request('/station_status', { method: 'HEAD' });
       assert.equal(response.status, 200);
       assert.equal(response.body, null);
       assert.equal(response.headers.get('cache-control'), 'public, max-age=60');
-      assert.equal(worker.calls.length, 1);
+      assert.equal(app.calls.length, 1);
     });
 
     it('should keep separate caches per host', async () => {
-      await worker.request('/station_status');
+      await app.request('/station_status');
       const pending = [];
       await handle(new Request('https://other.example/station_status'), { waitUntil: (p) => pending.push(p) }, {
-        cache: worker.cache,
+        cache: app.cache,
         fetch: async () => new Response(JSON.stringify(FEED))
       });
       await Promise.all(pending);
-      assert.deepEqual(Array.from(worker.cache.store.keys()), [HOST + '/station_status', 'https://other.example/station_status']);
+      assert.deepEqual(Array.from(app.cache.store.keys()), [HOST + '/station_status', 'https://other.example/station_status']);
     });
   });
 
-  describe('upstream failures', () => {
-    async function assertNotCached() {
-      assert.equal(worker.cache.store.size, 0);
-      worker.upstream = () => new Response(JSON.stringify(FEED));
-      const retry = await worker.request('/station_status');
-      assert.equal(retry.status, 200);
-      assert.deepEqual(await retry.json(), COMPACT);
-    }
+  async function assertNotCached() {
+    assert.equal(app.cache.store.size, 0);
+    app.upstream = () => new Response(JSON.stringify(FEED));
+    const retry = await app.request('/station_status');
+    assert.equal(retry.status, 200);
+    assert.deepEqual(await retry.json(), COMPACT);
+  }
 
+  describe('upstream failures', () => {
     it('should answer 502 when the upstream request throws', async () => {
-      worker.upstream = () => { throw new Error('connect ECONNREFUSED'); };
-      const response = await worker.request('/station_status');
+      app.upstream = () => { throw new Error('connect ECONNREFUSED'); };
+      const response = await app.request('/station_status');
       await assertFailure(response, 'upstream unavailable');
-      assert.equal(worker.calls.length, 1);
-      assert.deepEqual(worker.logged(worker.errors), [{
+      assert.equal(app.calls.length, 1);
+      assert.deepEqual(app.logged(app.errors), [{
         message: 'upstream failed',
         host: 'gbfs.lyft.com',
         error: 'Error: connect ECONNREFUSED'
@@ -290,12 +290,12 @@ describe('handle()', () => {
       const cause = new Error('connect ECONNREFUSED 2600:9000:27c2::1:443');
       const err = new TypeError('Network connection lost.');
       err.cause = cause;
-      worker.upstream = () => { throw err; };
-      const response = await worker.request('/station_status');
+      app.upstream = () => { throw err; };
+      const response = await app.request('/station_status');
       await assertFailure(response, 'upstream unavailable');
-      assert.equal(worker.calls.length, 1);
-      assert.equal(worker.calls[0][0], UPSTREAM);
-      assert.deepEqual(worker.logged(worker.errors), [{
+      assert.equal(app.calls.length, 1);
+      assert.equal(app.calls[0][0], UPSTREAM);
+      assert.deepEqual(app.logged(app.errors), [{
         message: 'upstream failed',
         host: 'gbfs.lyft.com',
         error: 'TypeError: Network connection lost. | Error: connect ECONNREFUSED 2600:9000:27c2::1:443'
@@ -303,18 +303,18 @@ describe('handle()', () => {
     });
 
     it('should log whatever was thrown, even if it is not an Error', async () => {
-      worker.upstream = () => { throw 'offline'; };
-      await assertFailure(await worker.request('/station_status'), 'upstream unavailable');
-      assert.deepEqual(worker.logged(worker.errors), [{
+      app.upstream = () => { throw 'offline'; };
+      await assertFailure(await app.request('/station_status'), 'upstream unavailable');
+      assert.deepEqual(app.logged(app.errors), [{
         message: 'upstream failed',
         host: 'gbfs.lyft.com',
         error: 'offline'
       }]);
 
-      worker.errors.mock.resetCalls();
-      worker.upstream = () => { throw { message: 'reset' }; };
-      await assertFailure(await worker.request('/station_status'), 'upstream unavailable');
-      assert.deepEqual(worker.logged(worker.errors), [{
+      app.errors.mock.resetCalls();
+      app.upstream = () => { throw { message: 'reset' }; };
+      await assertFailure(await app.request('/station_status'), 'upstream unavailable');
+      assert.deepEqual(app.logged(app.errors), [{
         message: 'upstream failed',
         host: 'gbfs.lyft.com',
         error: 'Error: [object Object]'
@@ -324,19 +324,19 @@ describe('handle()', () => {
     it('should stop walking a cause cycle and a long chain', async () => {
       const loop = new Error('loop');
       loop.cause = loop;
-      worker.upstream = () => { throw loop; };
-      await assertFailure(await worker.request('/station_status'), 'upstream unavailable');
-      assert.equal(worker.logged(worker.errors)[0].error, 'Error: loop');
+      app.upstream = () => { throw loop; };
+      await assertFailure(await app.request('/station_status'), 'upstream unavailable');
+      assert.equal(app.logged(app.errors)[0].error, 'Error: loop');
 
       let deep = new Error('end');
       deep = Object.assign(new Error('c'), { cause: deep });
       deep = Object.assign(new Error('b'), { cause: deep });
       deep = Object.assign(new Error('a'), { cause: deep });
       deep = Object.assign(new Error('top'), { cause: deep });
-      worker.errors.mock.resetCalls();
-      worker.upstream = () => { throw deep; };
-      await assertFailure(await worker.request('/station_status'), 'upstream unavailable');
-      assert.equal(worker.logged(worker.errors)[0].error, 'Error: top | Error: a | Error: b | Error: c');
+      app.errors.mock.resetCalls();
+      app.upstream = () => { throw deep; };
+      await assertFailure(await app.request('/station_status'), 'upstream unavailable');
+      assert.equal(app.logged(app.errors)[0].error, 'Error: top | Error: a | Error: b | Error: c');
     });
 
     it('should answer 502 with the upstream status, and drop its body', async () => {
@@ -344,72 +344,72 @@ describe('handle()', () => {
       const upstream = new Response('service unavailable', { status: 503 });
       const cancel = upstream.body.cancel.bind(upstream.body);
       upstream.body.cancel = () => { cancelled++; return cancel(); };
-      worker.upstream = () => upstream;
+      app.upstream = () => upstream;
 
-      await assertFailure(await worker.request('/station_status'), 'upstream HTTP 503');
+      await assertFailure(await app.request('/station_status'), 'upstream HTTP 503');
       assert.equal(cancelled, 1);
-      assert.deepEqual(worker.logged(worker.errors), [{ message: 'upstream status', status: 503 }]);
+      assert.deepEqual(app.logged(app.errors), [{ message: 'upstream status', status: 503 }]);
       await assertNotCached();
     });
 
     it('should cope with an upstream error that has no body, or whose body will not cancel', async () => {
-      worker.upstream = () => new Response(null, { status: 500 });
-      await assertFailure(await worker.request('/station_status'), 'upstream HTTP 500');
+      app.upstream = () => new Response(null, { status: 500 });
+      await assertFailure(await app.request('/station_status'), 'upstream HTTP 500');
 
-      worker.upstream = () => ({ ok: false, status: 429, body: { cancel: () => { throw new Error('locked'); } } });
-      await assertFailure(await worker.request('/station_status'), 'upstream HTTP 429');
+      app.upstream = () => ({ ok: false, status: 429, body: { cancel: () => { throw new Error('locked'); } } });
+      await assertFailure(await app.request('/station_status'), 'upstream HTTP 429');
 
-      worker.upstream = () => ({ ok: false, status: 404, body: {} });
-      await assertFailure(await worker.request('/station_status'), 'upstream HTTP 404');
+      app.upstream = () => ({ ok: false, status: 404, body: {} });
+      await assertFailure(await app.request('/station_status'), 'upstream HTTP 404');
     });
 
     it('should refuse a body declared larger than 5 MB without reading it', async () => {
       let cancelled = 0;
       let read = 0;
       const declared = String(5 * 1024 * 1024 + 1);
-      worker.upstream = () => ({
+      app.upstream = () => ({
         ok: true,
         status: 200,
         headers: new Headers({ 'content-length': declared }),
         body: { cancel: () => { cancelled++; } },
         text: async () => { read++; return '{}'; }
       });
-      await assertFailure(await worker.request('/station_status'), 'upstream payload too large');
+      await assertFailure(await app.request('/station_status'), 'upstream payload too large');
       assert.equal(cancelled, 1);
       assert.equal(read, 0);
-      assert.deepEqual(worker.logged(worker.errors), [{ message: 'upstream too large', bytes: 5 * 1024 * 1024 + 1 }]);
+      assert.deepEqual(app.logged(app.errors), [{ message: 'upstream too large', bytes: 5 * 1024 * 1024 + 1 }]);
 
-      worker.upstream = () => ({ ok: true, status: 200, headers: new Headers({ 'content-length': declared }), body: null });
-      await assertFailure(await worker.request('/station_status'), 'upstream payload too large');
+      app.upstream = () => ({ ok: true, status: 200, headers: new Headers({ 'content-length': declared }), body: null });
+      await assertFailure(await app.request('/station_status'), 'upstream payload too large');
       await assertNotCached();
     });
 
     it('should accept a body declared at exactly 5 MB', async () => {
-      worker.upstream = () => new Response(JSON.stringify(FEED), { headers: { 'content-length': String(5 * 1024 * 1024) } });
-      assert.equal((await worker.request('/station_status')).status, 200);
+      app.upstream = () => new Response(JSON.stringify(FEED), { headers: { 'content-length': String(5 * 1024 * 1024) } });
+      assert.equal((await app.request('/station_status')).status, 200);
     });
 
     it('should refuse a body that turns out larger than 5 MB', async () => {
-      worker.upstream = () => new Response(' '.repeat(5 * 1024 * 1024 + 1));
-      await assertFailure(await worker.request('/station_status'), 'upstream payload too large');
+      app.upstream = () => new Response(' '.repeat(5 * 1024 * 1024 + 1));
+      await assertFailure(await app.request('/station_status'), 'upstream payload too large');
       await assertNotCached();
     });
 
     it('should answer 502 when the body cannot be read', async () => {
-      worker.upstream = () => ({ ok: true, status: 200, headers: new Headers(), text: async () => { throw new Error('terminated'); } });
-      await assertFailure(await worker.request('/station_status'), 'upstream read failed');
-      assert.deepEqual(worker.logged(worker.errors), [{ message: 'upstream read failed', error: 'terminated' }]);
+      app.upstream = () => ({ ok: true, status: 200, headers: new Headers(), text: async () => { throw new Error('terminated'); } });
+      await assertFailure(await app.request('/station_status'), 'upstream read failed');
+      assert.deepEqual(app.logged(app.errors), [{ message: 'upstream read failed', error: 'terminated' }]);
 
-      worker.upstream = () => ({ ok: true, status: 200, headers: new Headers(), text: async () => { throw 'reset'; } });
-      await assertFailure(await worker.request('/station_status'), 'upstream read failed');
-      assert.deepEqual(worker.logged(worker.errors)[1], { message: 'upstream read failed', error: 'reset' });
+      app.upstream = () => ({ ok: true, status: 200, headers: new Headers(), text: async () => { throw 'reset'; } });
+      await assertFailure(await app.request('/station_status'), 'upstream read failed');
+      assert.deepEqual(app.logged(app.errors)[1], { message: 'upstream read failed', error: 'reset' });
       await assertNotCached();
     });
 
     it('should answer 502 for a body that is not JSON', async () => {
-      worker.upstream = () => new Response('<html>maintenance</html>');
-      await assertFailure(await worker.request('/station_status'), 'unexpected station_status payload');
-      const logged = worker.logged(worker.errors);
+      app.upstream = () => new Response('<html>maintenance</html>');
+      await assertFailure(await app.request('/station_status'), 'unexpected station_status payload');
+      const logged = app.logged(app.errors);
       assert.equal(logged.length, 1);
       assert.equal(logged[0].message, 'upstream parse failed');
       assert.equal(typeof logged[0].error, 'string');
@@ -417,15 +417,15 @@ describe('handle()', () => {
     });
 
     it('should answer 502 for JSON that is not a station_status feed', async () => {
-      worker.upstream = () => new Response(JSON.stringify({ data: { bikes: [] } }));
-      await assertFailure(await worker.request('/station_status'), 'unexpected station_status payload');
-      assert.deepEqual(worker.logged(worker.errors), [{ message: 'upstream parse failed', error: 'Unexpected station_status payload' }]);
+      app.upstream = () => new Response(JSON.stringify({ data: { bikes: [] } }));
+      await assertFailure(await app.request('/station_status'), 'unexpected station_status payload');
+      assert.deepEqual(app.logged(app.errors), [{ message: 'upstream parse failed', error: 'Unexpected station_status payload' }]);
       await assertNotCached();
     });
 
     it('should answer HEAD with 502 too', async () => {
-      worker.upstream = () => new Response('nope', { status: 503 });
-      const response = await worker.request('/station_status', { method: 'HEAD' });
+      app.upstream = () => new Response('nope', { status: 503 });
+      const response = await app.request('/station_status', { method: 'HEAD' });
       assert.equal(response.status, 502);
     });
   });

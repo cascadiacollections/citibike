@@ -194,13 +194,13 @@ describe('snapshot()', () => {
 
   it('should rewrite the file when a row changes', async () => {
     await snapshot({ restBase: server.base + '/city', out: out, log: log });
-    const before = JSON.parse(fs.readFileSync(out, 'utf8'));
+    const previous = JSON.parse(fs.readFileSync(out, 'utf8'));
 
     const result = await snapshot({ restBase: server.base + '/moved', out: out, log: log });
-    const after = JSON.parse(fs.readFileSync(out, 'utf8'));
+    const updated = JSON.parse(fs.readFileSync(out, 'utf8'));
     assert.equal(result.written, true);
-    assert.equal(after.stations[5][4], before.stations[5][4] + 1);
-    assert.deepEqual(after.stations[4], before.stations[4]);
+    assert.equal(updated.stations[5][4], previous.stations[5][4] + 1);
+    assert.deepEqual(updated.stations[4], previous.stations[4]);
   });
 
   it('should rewrite a file with a different origin or one it cannot parse', async () => {
