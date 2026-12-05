@@ -61,7 +61,7 @@
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "gbfs-validator": "^1.0.18",
     "publint": "^0.3.25",
     "typescript": "^7.0.2"
