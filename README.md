@@ -296,6 +296,7 @@ citibike.getStations(null, function(data) {
   `npm run build` for you. Without a container you need Node 22 or newer.
 
       $ npm ci                # install the pinned dev dependencies
+      $ npm run lint          # oxlint, including type-aware rules
       $ npm run build         # build lib/
       $ npm test              # tests plus the type check
       $ npm run coverage      # tests with coverage

@@ -4,7 +4,7 @@ export function decodeStations(payload) {
   if (!payload || !Array.isArray(payload.stations)) throw new Error('bad snapshot');
   var lat0 = payload.lat0;
   var lon0 = payload.lon0;
-  var out = new Array(payload.stations.length);
+  var out = Array.from({ length: payload.stations.length });
   for (var i = 0; i < payload.stations.length; i++) {
     var row = payload.stations[i];
     out[i] = {

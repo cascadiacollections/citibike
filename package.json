@@ -46,6 +46,7 @@
   },
   "scripts": {
     "build": "node -e \"require('fs').rmSync('lib', { recursive: true, force: true })\" && tsc -p tsconfig.json",
+    "lint": "oxlint",
     "pretest": "npm run build",
     "prepack": "npm run build",
     "test": "node --test \"test/*.test.js\" \"test/*.test.mjs\" && npm run test:types",
@@ -63,6 +64,8 @@
     "@arethetypeswrong/cli": "^0.18.5",
     "@types/node": "^26.6.11",
     "gbfs-validator": "^1.0.18",
+    "oxlint": "^1.96.0",
+    "oxlint-tsgolint": "^7.0.2009",
     "publint": "^0.3.25",
     "typescript": "^7.0.2"
   },

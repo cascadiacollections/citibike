@@ -215,7 +215,7 @@ var typeOrder = ['Options', 'RequestOptions', 'Station', 'NearbyStation', 'Citib
 
 function pick(kind, list, names) {
   return names.map(function (n) {
-    var found = list.filter(function (x) { return x.name === n; })[0];
+    var found = list.find(function (x) { return x.name === n; });
     if (!found) throw new Error('Missing JSDoc ' + kind + ' ' + n);
     return found;
   });

@@ -80,14 +80,17 @@ describe('canonical feed through gbfs-validator', () => {
   });
 });
 
+function stationError(index) {
+  return {
+    keyword: 'minimum',
+    instancePath: '/data/stations/' + index + '/last_reported',
+    schemaPath: '#/properties/data/properties/stations/items/properties/last_reported/minimum',
+    message: 'must be >= 1450155600'
+  };
+}
+
 describe('error shapes', () => {
   it('should collapse the same station error into one shape', () => {
-    const stationError = (index) => ({
-      keyword: 'minimum',
-      instancePath: '/data/stations/' + index + '/last_reported',
-      schemaPath: '#/properties/data/properties/stations/items/properties/last_reported/minimum',
-      message: 'must be >= 1450155600'
-    });
     const report = {
       files: [
         {
@@ -235,7 +238,7 @@ describe('GBFS 1.1 baseline', () => {
       assert.equal(shape.sample, undefined);
     });
     const keys = baseline.shapes.map(gbfsScript.shapeKey);
-    assert.deepEqual(keys, keys.slice().sort());
+    assert.deepEqual(keys, keys.toSorted());
     assert.equal(new Set(keys).size, keys.length);
     assert.deepEqual(gbfsScript.diffShapes(baseline.shapes, baseline.shapes).newShapes, []);
   });

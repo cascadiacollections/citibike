@@ -711,6 +711,9 @@ interface Client extends Citibike {
     readonly _pending: Map<string, Promise<Citibike.Feed<object>>>;
 }
 
+// Callable and constructable. TypeScript has no single type for both, so the
+// implementation is checked as a function and asserted at this boundary.
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion
 const Citibike: CitibikeConstructor = function( this: Client | undefined, options?: Citibike.Options ): Citibike | void {
     if (!(this instanceof Citibike))
         return new Citibike(options);
@@ -750,6 +753,8 @@ const Citibike: CitibikeConstructor = function( this: Client | undefined, option
  * @param {String|Error} error Description of what went wrong, or the error itself.
  */
 function failure( error: unknown ): Citibike.ErrorResult {
+    // Callback envelopes stringify whatever was thrown, including the string "undefined".
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     const e = error as { message?: unknown; code?: Citibike.ErrorResult['code'] } | null | undefined;
     const result: Citibike.ErrorResult = { ok: false, meta: [], results: [], error: String(e && e.message || error) };
     if (e && e.code) result.code = e.code;
@@ -764,8 +769,13 @@ function failure( error: unknown ): Citibike.ErrorResult {
  * @private
  */
 function deliver<T>( promise: Promise<T>, callback: ( data: T | Citibike.ErrorResult ) => void ): void {
-    promise.then(function( data ): T | Citibike.ErrorResult { return data; }, failure).then(function( data ) {
-        queueMicrotask(function() { callback(data); });
+    // The chain is discarded: these methods report through the callback, and
+    // the callback runs in its own microtask so a throw stays uncaught.
+    void promise.then(function( data ): T | Citibike.ErrorResult { return data; }, failure).then(function( data ) {
+        queueMicrotask(function() {
+            // oxlint-disable-next-line promise/no-callback-in-promise
+            callback(data);
+        });
     });
 }
 
@@ -783,25 +793,22 @@ function resolveURL( client: Citibike, url: string ): string {
  *
  * @private
  */
+function abortedError( url: string, signal: AbortSignal ): CitibikeError {
+    return new CitibikeError('EABORTED', 'Request to ' + url + ' was aborted', { url: url, cause: signal.reason });
+}
+
 function withSignal<T>( promise: Promise<T>, signal: AbortSignal | undefined, url: string ): Promise<T> {
     if (!signal) return promise;
     const abortSignal = signal;
-    function aborted() {
-        return new CitibikeError('EABORTED', 'Request to ' + url + ' was aborted', { url: url, cause: abortSignal.reason });
-    }
-    if (signal.aborted) {
-        promise.catch(function() {});
-        return Promise.reject(aborted());
-    }
     return new Promise(function( resolve, reject ) {
-        function onAbort() { reject(aborted()); }
+        function onAbort() { reject(abortedError(url, abortSignal)); }
         abortSignal.addEventListener('abort', onAbort, { once: true });
         promise.then(function( value ) {
             abortSignal.removeEventListener('abort', onAbort);
-            resolve(value);
+            return resolve(value);
         }, function( error ) {
             abortSignal.removeEventListener('abort', onAbort);
-            reject(error);
+            return reject(error);
         });
     });
 }
@@ -828,7 +835,9 @@ async function request( client: Citibike, url: string ): Promise<unknown> {
             return new CitibikeError('ENETWORK', 'Connection closed before response from ' + url + ' finished', { url: url, cause: error });
         }
         // fetch() reports "fetch failed" and keeps the useful part in `cause`.
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion
         const e = error as { message?: string; cause?: { message?: string } } | null | undefined;
+        // oxlint-disable-next-line typescript/no-base-to-string
         const message = e && e.cause && e.cause.message || e && e.message || String(e);
         return new CitibikeError('ENETWORK', message, { url: url, cause: error });
     }
@@ -852,8 +861,32 @@ async function request( client: Citibike, url: string ): Promise<unknown> {
     try {
         return JSON.parse(body);
     } catch (e) {
+        // JSON.parse throws a SyntaxError. The text is part of the public error.
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion
         throw new CitibikeError('EPARSE', 'Invalid JSON from ' + url + ': ' + (e as Error).message, { url: url, cause: e });
     }
+}
+
+/**
+ * A GBFS feed is an object whose `data` is an object. Anything else is EPAYLOAD.
+ *
+ * @private
+ */
+function isFeed( body: unknown ): body is Citibike.Feed<object> {
+    if (!body || typeof body !== 'object' || !('data' in body)) return false;
+    const data = body.data;
+    return !!data && typeof data === 'object';
+}
+
+/**
+ * The cache is keyed by URL, so the value stored for that URL is the feed the
+ * caller asked for. `T` is that name; the runtime value was checked by `isFeed`.
+ *
+ * @private
+ */
+function asFeed<T extends object>( feed: Citibike.Feed<object> ): Citibike.Feed<T> {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    return feed as Citibike.Feed<T>;
 }
 
 /**
@@ -871,31 +904,31 @@ async function request( client: Citibike, url: string ): Promise<unknown> {
  */
 function fetchFeed<T extends object>( client: Client, url: string, name: string, options?: Citibike.RequestOptions ): Promise<Citibike.Feed<T>> {
     const signal = options && options.signal
-      , useCache = client.options.cache !== false
+      , useCache = client.options.cache
       , hit = useCache && !(options && options.fresh) ? client._cache.get(url) : null;
 
-    if (signal && signal.aborted) return withSignal(Promise.resolve() as Promise<never>, signal, url);
-    if (hit && hit.expires > Date.now()) return withSignal(Promise.resolve(hit.value as Citibike.Feed<T>), signal, url);
+    if (signal && signal.aborted) return Promise.reject(abortedError(url, signal));
+    if (hit && hit.expires > Date.now()) return withSignal(Promise.resolve(asFeed<T>(hit.value)), signal, url);
 
     let pending = client._pending.get(url);
     if (!pending) {
-        pending = request(client, url).then(function( body ) {
-            const feed = body as Citibike.Feed<object>;
-            if (!feed || typeof feed !== 'object' || !feed.data || typeof feed.data !== 'object') {
+        pending = request(client, url).then(function( body ): Citibike.Feed<object> {
+            if (!isFeed(body)) {
                 throw new CitibikeError('EPAYLOAD', 'Unexpected ' + name + ' payload', { url: url });
             }
-            const ttl = Number(feed.ttl);
+            const ttl = body.ttl;
             if (useCache && ttl > 0) {
-                client._cache.set(url, { value: feed, expires: Date.now() + ttl * 1000 });
+                client._cache.set(url, { value: body, expires: Date.now() + ttl * 1000 });
             } else {
                 client._cache.delete(url);
             }
-            return feed;
+            return body;
         }).finally(function() {
             client._pending.delete(url);
         });
         client._pending.set(url, pending);
     }
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- in-flight request for this same URL
     return withSignal(pending as Promise<Citibike.Feed<T>>, signal, url);
 }
 
@@ -914,6 +947,8 @@ function fetchStationFeed( client: Client, name: 'station_information' | 'statio
         if (!Array.isArray(feed.data.stations)) {
             throw new CitibikeError('EPAYLOAD', 'Unexpected ' + name + ' payload', { url: url });
         }
+        // Element shape is the GBFS trust boundary: the array check is what we can do here.
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion
         return feed as StationInformationFeed | StationStatusFeed;
     });
 }
@@ -1054,7 +1089,7 @@ Citibike.prototype.nearest = function( this: Client, point: Citibike.Point, opti
             });
         }).filter(function( s ) {
             return s.distance <= radius;
-        }).sort(function( a, b ) {
+        }).toSorted(function( a, b ) {
             return a.distance - b.distance;
         }).slice(0, limit);
     });
@@ -1065,7 +1100,9 @@ Citibike.prototype.feed = function<T extends object>( this: Client, name: string
         return Promise.reject(new TypeError('feed name must be a non-empty string'));
     }
     if (name === 'station_information' || name === 'station_status') {
-        return fetchStationFeed(this, name, options) as Promise<Citibike.Feed<object>> as Promise<Citibike.Feed<T>>;
+        // The overloads name the feed; the implementation returns the caller's T.
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+        return fetchStationFeed(this, name, options) as Promise<Citibike.Feed<T>>;
     }
     const url = /^https?:/.test(name) ? name : resolveURL(this, name.charAt(0) === '/' ? name : '/' + name + '.json');
     return fetchFeed<T>(this, url, name, options);
@@ -1119,10 +1156,9 @@ Citibike.prototype.getStations = function(
         throw new Error('ERROR: Invalid callback function.');
     }
 
-    const self = this
-      , updateOnly = !!(params && params.updateOnly)
-      , status = fetchStationFeed(self, 'station_status')
-      , info = updateOnly ? Promise.resolve(null) : fetchStationFeed(self, 'station_information');
+    const updateOnly = !!(params && params.updateOnly)
+      , status = fetchStationFeed(this, 'station_status')
+      , info = updateOnly ? Promise.resolve(null) : fetchStationFeed(this, 'station_information');
 
     // Both requests are in flight; a station_status failure is reported first.
     info.catch(function() {});
@@ -1173,7 +1209,7 @@ function buildStations( status: StationStatusFeed, info: StationInformationFeed 
             station.latitude = meta.lat;
             station.longitude = meta.lon;
             station.capacity = meta.capacity;
-            station.stationAddress = (meta.address as string | undefined) || '';
+            station.stationAddress = typeof meta.address === 'string' ? meta.address : '';
         }
 
         if (isActive) active++;
@@ -1209,7 +1245,7 @@ function addNearbyStations( stations: Citibike.LegacyStation[] ): void {
     const located = stations.filter(function( s ): s is Located {
         s.nearbyStations = [];
         return typeof s.latitude === 'number' && typeof s.longitude === 'number';
-    }).sort(function( a, b ) {
+    }).toSorted(function( a, b ) {
         return a.latitude - b.latitude;
     });
 
@@ -1254,8 +1290,12 @@ Citibike.prototype.getHelmets = function( this: Client, params: object | null | 
 }
 
 /** @private */
+function isDiscontinuedCallback( value: object | null | DiscontinuedCallback ): value is DiscontinuedCallback {
+    return typeof value === 'function';
+}
+
 function discontinued( client: Client, name: string, params: object | null | DiscontinuedCallback, callback?: DiscontinuedCallback ): Client {
-    if (typeof params === 'function') callback = params as DiscontinuedCallback;
+    if (isDiscontinuedCallback(params)) callback = params;
     if ( typeof callback !== 'function' ) {
         throw new Error('ERROR: Invalid callback function.');
     }

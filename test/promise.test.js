@@ -86,7 +86,7 @@ describe('promise API', () => {
 
     it('should fetch both feeds at once', async () => {
       await citibike.stations();
-      assert.deepEqual(server.requests.slice().sort(), [
+      assert.deepEqual(server.requests.toSorted(), [
         '/gbfs/en/station_information.json',
         '/gbfs/en/station_status.json'
       ]);
@@ -182,7 +182,7 @@ describe('promise API', () => {
       const all = await citibike.stations();
       const expected = all.map((s) => {
         return { id: s.id, distance: Citibike.distance(point, s) };
-      }).sort((a, b) => a.distance - b.distance).slice(0, 5);
+      }).toSorted((a, b) => a.distance - b.distance).slice(0, 5);
 
       const near = await citibike.nearest(point);
       assert.deepEqual(near.map((s) => s.id), expected.map((s) => s.id));

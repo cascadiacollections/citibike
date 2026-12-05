@@ -4,7 +4,8 @@
     "outDir": "lib",
 
     "target": "ES2022",
-    "lib": ["ES2022"],
+    // toSorted() is ES2023. Node 22 (the engines floor) has it; target stays ES2022.
+    "lib": ["ES2022", "ES2023.Array"],
     "module": "nodenext",
     "moduleResolution": "nodenext",
     "types": ["node"],

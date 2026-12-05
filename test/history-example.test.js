@@ -17,7 +17,7 @@ const support = require('./support/server');
 const history = require('../examples/history');
 
 let hasSqlite = true;
-try { require('node:sqlite'); } catch (e) { hasSqlite = false; }
+try { require('node:sqlite'); } catch { hasSqlite = false; }
 
 const status = JSON.parse(support.fixture('station_status.json'));
 const first = status.data.stations[0];
@@ -90,13 +90,13 @@ describe('examples/history.js', { skip: hasSqlite ? false : 'node:sqlite is not 
   });
 
   it('rolls back a poll that fails part way', () => {
-    const before = db.prepare('SELECT COUNT(*) AS n FROM samples').get().n;
+    const count = db.prepare('SELECT COUNT(*) AS n FROM samples').get().n;
     const bad = [
       Object.assign({}, now[0], { id: 'new-station', lastReported: 1 }),
       Object.assign({}, now[0], { id: 'broken-station', lastReported: 1, name: null })
     ];
     assert.throws(() => history.record(db, bad));
-    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM samples').get().n, before);
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM samples').get().n, count);
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM stations WHERE station_id = 'new-station'").get().n, 0);
   });
 });

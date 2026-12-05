@@ -143,7 +143,7 @@ export async function handle(request, ctx, deps) {
 
   if (!upstream.ok) {
     if (upstream.body && upstream.body.cancel) {
-      try { upstream.body.cancel(); } catch (e) { /* ignore */ }
+      try { upstream.body.cancel(); } catch { /* ignore */ }
     }
     log('error', { message: 'upstream status', status: upstream.status });
     return jsonResponse({ ok: false, error: 'upstream HTTP ' + upstream.status }, 502, 'no-store');

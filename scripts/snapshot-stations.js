@@ -103,7 +103,7 @@ function snapshot(options) {
     }
 
     var previous = null;
-    try { previous = JSON.parse(fs.readFileSync(out, 'utf8')); } catch (e) { /* first write */ }
+    try { previous = JSON.parse(fs.readFileSync(out, 'utf8')); } catch { /* first write */ }
 
     var same = previous
       && previous.lat0 === LAT0
