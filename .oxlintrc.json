@@ -43,12 +43,12 @@
   ],
 
   "rules": {
-    // _cache and _pending are the client's private maps, defined with
+    // _cache, _pending and _generation are the client's private maps, defined with
     // Object.defineProperty so they stay off the enumerable public shape.
     // _onMouseWheel is OrbitControls' own handler, which the docs page rebinds
     // so a normal scroll still moves the page.
     "eslint/no-underscore-dangle": ["error", {
-      "allow": ["_cache", "_pending", "_onMouseWheel"]
+      "allow": ["_cache", "_pending", "_generation", "_onMouseWheel"]
     }],
 
     // A chain's last then() in this repo is a side effect: deliver a callback,

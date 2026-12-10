@@ -709,6 +709,7 @@ type StationStatusFeed = Citibike.Feed<{ stations: Citibike.GbfsStationStatus[] 
 interface Client extends Citibike {
     readonly _cache: Map<string, { value: Citibike.Feed<object>; expires: number }>;
     readonly _pending: Map<string, Promise<Citibike.Feed<object>>>;
+    readonly _generation: { value: number };
 }
 
 // Callable and constructable. TypeScript has no single type for both, so the
@@ -744,7 +745,22 @@ const Citibike: CitibikeConstructor = function( this: Client | undefined, option
     // logging or serialising a client shows only `defaults` and `options`.
     Object.defineProperty(this, '_cache', { value: new Map() });
     Object.defineProperty(this, '_pending', { value: new Map() });
+    // Bumped by clearCache(), so a request started before it can't refill the cache.
+    Object.defineProperty(this, '_generation', { value: { value: 0 } });
 } as unknown as CitibikeConstructor;
+
+/**
+ * `options.timeout` as AbortSignal.timeout accepts it: a whole number of
+ * milliseconds up to 2^32 - 1, or 0 for none. Infinity, "5000" and 2500.5
+ * used to fail every request with a RangeError or TypeError from Node.
+ *
+ * @private
+ */
+function timeoutMs( value: unknown ): number {
+    const ms = Number(value);
+    if (!(ms > 0) || ms === Infinity) return 0;
+    return Math.min(Math.floor(ms), 4294967295);
+}
 
 /**
  * Builds the result envelope passed to callbacks on failure.
@@ -821,7 +837,7 @@ function withSignal<T>( promise: Promise<T>, signal: AbortSignal | undefined, ur
  * @param {String}   url    Absolute URL.
  */
 async function request( client: Citibike, url: string ): Promise<unknown> {
-    const timeout = client.options.timeout
+    const timeout = timeoutMs(client.options.timeout)
       , timer = timeout > 0 ? AbortSignal.timeout(timeout) : undefined
       , doFetch = client.options.fetch || globalThis.fetch;
     let res: Response
@@ -904,19 +920,28 @@ function asFeed<T extends object>( feed: Citibike.Feed<object> ): Citibike.Feed<
  */
 function fetchFeed<T extends object>( client: Client, url: string, name: string, options?: Citibike.RequestOptions ): Promise<Citibike.Feed<T>> {
     const signal = options && options.signal
+      , fresh = Boolean(options && options.fresh)
       , useCache = client.options.cache
-      , hit = useCache && !(options && options.fresh) ? client._cache.get(url) : null;
+      , hit = useCache && !fresh ? client._cache.get(url) : null
+      , generation = client._generation.value;
 
     if (signal && signal.aborted) return Promise.reject(abortedError(url, signal));
     if (hit && hit.expires > Date.now()) return withSignal(Promise.resolve(asFeed<T>(hit.value)), signal, url);
 
-    let pending = client._pending.get(url);
+    // `fresh` opts out of the shared request too: joining one already in
+    // flight returned the data it was asked to skip.
+    let pending = fresh ? undefined : client._pending.get(url);
     if (!pending) {
-        pending = request(client, url).then(function( body ): Citibike.Feed<object> {
+        const started: Promise<Citibike.Feed<object>> = request(client, url).then(function( body ): Citibike.Feed<object> {
             if (!isFeed(body)) {
                 throw new CitibikeError('EPAYLOAD', 'Unexpected ' + name + ' payload', { url: url });
             }
             const ttl = body.ttl;
+            // A request that was in flight when clearCache() ran must not
+            // put its older answer back.
+            if (generation !== client._generation.value) {
+                return body;
+            }
             if (useCache && ttl > 0) {
                 client._cache.set(url, { value: body, expires: Date.now() + ttl * 1000 });
             } else {
@@ -924,9 +949,10 @@ function fetchFeed<T extends object>( client: Client, url: string, name: string,
             }
             return body;
         }).finally(function() {
-            client._pending.delete(url);
+            if (client._pending.get(url) === started) client._pending.delete(url);
         });
-        client._pending.set(url, pending);
+        if (!fresh) client._pending.set(url, started);
+        pending = started;
     }
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- in-flight request for this same URL
     return withSignal(pending as Promise<Citibike.Feed<T>>, signal, url);
@@ -944,13 +970,19 @@ function fetchStationFeed( client: Client, name: 'station_information' | 'statio
     const path = name === 'station_status' ? client.options.stationStatusURL : client.options.stationInformationURL
       , url = resolveURL(client, path);
     return fetchFeed<{ stations: unknown }>(client, url, name, options).then(function( feed ) {
-        if (!Array.isArray(feed.data.stations)) {
+        // A null or non-object entry used to surface as a TypeError from the join
+        // ("reading 'station_id'"), not the documented EPAYLOAD.
+        if (!Array.isArray(feed.data.stations) || !feed.data.stations.every(isPlainEntry)) {
             throw new CitibikeError('EPAYLOAD', 'Unexpected ' + name + ' payload', { url: url });
         }
-        // Element shape is the GBFS trust boundary: the array check is what we can do here.
+        // Field types are the GBFS trust boundary: the entry checks are what we can do here.
         // oxlint-disable-next-line typescript/no-unsafe-type-assertion
         return feed as StationInformationFeed | StationStatusFeed;
     });
+}
+
+function isPlainEntry( entry: unknown ): boolean {
+    return entry !== null && typeof entry === 'object' && !Array.isArray(entry);
 }
 
 /**
@@ -1110,6 +1142,8 @@ Citibike.prototype.feed = function<T extends object>( this: Client, name: string
 
 Citibike.prototype.clearCache = function( this: Client ) {
     this._cache.clear();
+    this._pending.clear();
+    this._generation.value += 1;
     return this;
 }
 
@@ -1180,9 +1214,10 @@ Citibike.prototype.getStations = function(
  * @param {Object} info    Parsed station_information feed, or null for updateOnly.
  */
 function buildStations( status: StationStatusFeed, info: StationInformationFeed | null ): Citibike.StationsResult {
-    const infoById: { [stationId: string]: Citibike.GbfsStationInformation } = {};
+    // A Map: ids like "toString" or "__proto__" found Object.prototype members.
+    const infoById = new Map<string, Citibike.GbfsStationInformation>();
     if (info) {
-        info.data.stations.forEach(function( s ) { infoById[s.station_id] = s; });
+        info.data.stations.forEach(function( s ) { infoById.set(s.station_id, s); });
     }
 
     let active = 0;
@@ -1202,7 +1237,7 @@ function buildStations( status: StationStatusFeed, info: StationInformationFeed 
         };
 
         if (info) {
-            const meta = infoById[st.station_id];
+            const meta = infoById.get(st.station_id);
             if (!meta) return; // status for a station not (yet) in station_information
             station.label = meta.name;
             station.shortName = meta.short_name;
