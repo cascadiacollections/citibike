@@ -138,7 +138,7 @@ describe('sparse station feeds', () => {
     assert.deepEqual(legacy.results[2].nearbyStations.map((n) => n.id), [10]);
   });
 
-  it('should report an unexpected error from a callback method without a code', async () => {
+  it('should report a null station entry to a callback as EPAYLOAD', async () => {
     const client = clientFor({
       'station_information.json': feed([FULL_INFO]),
       'station_status.json': feed([null])
@@ -147,8 +147,7 @@ describe('sparse station feeds', () => {
     assert.equal(data.ok, false);
     assert.deepEqual(data.results, []);
     assert.equal(typeof data.error, 'string');
-    assert.ok(data.error.length > 0);
-    assert.equal('code' in data, false);
+    assert.equal(data.code, 'EPAYLOAD');
   });
 
   it('should report a station_information failure when station_status is fine', async () => {
