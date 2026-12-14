@@ -75,6 +75,13 @@ The callback methods keep their 2.x signatures, and `getStations()` keeps its
    string count such as `"5"` is `0`, not `"5"`), a `legacy_id` that is not a
    string or number is `null`, and a `ttl` that is not a finite number,
    including `1e400`, is not cached.
+ * Fix: a station whose coordinates are infinite (JSON's `1e400`) or out of
+   range made `getStations()` call back with `{ ok: false }` and a bare
+   `TypeError` message, or gave its neighbours a `NaN` distance. Such a station
+   now has no `nearbyStations` and is left out of everyone else's, and
+   `nearest()` skips it.
+ * Fix: a request that started before a `{ fresh: true }` call but finished
+   after it put its older answer back in the cache.
  * Responses are requested with compression, which `fetch` handles itself.
  * Tests run against a local HTTP server with GBFS-shaped fixtures; no network access.
  * The source is now TypeScript (`src/citibike.ts`); `npm run build` compiles it to the

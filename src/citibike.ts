@@ -710,6 +710,7 @@ interface Client extends Citibike {
     readonly _cache: Map<string, { value: Citibike.Feed<object>; expires: number }>;
     readonly _pending: Map<string, Promise<Citibike.Feed<object>>>;
     readonly _generation: { value: number };
+    readonly _applied: Map<string, number>;
 }
 
 // Callable and constructable. TypeScript has no single type for both, so the
@@ -747,6 +748,9 @@ const Citibike: CitibikeConstructor = function( this: Client | undefined, option
     Object.defineProperty(this, '_pending', { value: new Map() });
     // Bumped by clearCache(), so a request started before it can't refill the cache.
     Object.defineProperty(this, '_generation', { value: { value: 0 } });
+    // Per URL, the sequence number of the newest request whose answer was
+    // stored (or that emptied the entry), so an older one can't overwrite it.
+    Object.defineProperty(this, '_applied', { value: new Map() });
 } as unknown as CitibikeConstructor;
 
 /**
@@ -906,6 +910,14 @@ function asFeed<T extends object>( feed: Citibike.Feed<object> ): Citibike.Feed<
 }
 
 /**
+ * Numbers requests in the order they start, so the cache can tell an older
+ * answer from a newer one.
+ *
+ * @private
+ */
+let requestSequence = 0;
+
+/**
  * Fetches a GBFS feed, honouring the feed's own `ttl` and sharing one request
  * between callers that ask for the same URL at the same time.
  *
@@ -932,6 +944,7 @@ function fetchFeed<T extends object>( client: Client, url: string, name: string,
     // flight returned the data it was asked to skip.
     let pending = fresh ? undefined : client._pending.get(url);
     if (!pending) {
+        const sequence = ++requestSequence;
         const started: Promise<Citibike.Feed<object>> = request(client, url).then(function( body ): Citibike.Feed<object> {
             if (!isFeed(body)) {
                 throw new CitibikeError('EPAYLOAD', 'Unexpected ' + name + ' payload', { url: url });
@@ -945,6 +958,13 @@ function fetchFeed<T extends object>( client: Client, url: string, name: string,
             if (generation !== client._generation.value) {
                 return body;
             }
+            // Nor may one that a newer request (a `fresh` call that started
+            // later) has already answered: it would bring back older data.
+            const applied = client._applied.get(url);
+            if (applied !== undefined && applied > sequence) {
+                return body;
+            }
+            client._applied.set(url, sequence);
             if (useCache && ttl > 0) {
                 client._cache.set(url, { value: body, expires: Date.now() + ttl * 1000 });
             } else {
@@ -1018,6 +1038,19 @@ function coordinates( point: Citibike.Point, what: string ): { latitude: number;
         throw new TypeError(what + ' must be { latitude, longitude } with numbers in range');
     }
     return { latitude: lat, longitude: lon };
+}
+
+/**
+ * Whether a station from the feed has coordinates that can be measured from:
+ * finite numbers in range, as `coordinates()` asks of the caller's point.
+ * JSON.parse reads 1e400 as Infinity, and the haversine of anything out of
+ * range is not a distance.
+ *
+ * @private
+ */
+function hasCoordinates( lat: unknown, lon: unknown ): boolean {
+    return typeof lat === 'number' && typeof lon === 'number' && Number.isFinite(lat) && Number.isFinite(lon) &&
+        Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
 }
 
 /**
@@ -1127,7 +1160,7 @@ Citibike.prototype.nearest = function( this: Client, point: Citibike.Point, opti
 
     return this.stations(options).then(function( stations ) {
         return stations.filter(function( s ) {
-            if (typeof s.latitude !== 'number' || typeof s.longitude !== 'number') return false;
+            if (!hasCoordinates(s.latitude, s.longitude)) return false;
             if (available === 'bikes') return s.isInstalled && s.isRenting && s.bikesAvailable > 0;
             if (available === 'ebikes') return s.isInstalled && s.isRenting && s.ebikesAvailable > 0;
             if (available === 'docks') return s.isInstalled && s.isReturning && s.docksAvailable > 0;
@@ -1160,6 +1193,7 @@ Citibike.prototype.feed = function<T extends object>( this: Client, name: string
 Citibike.prototype.clearCache = function( this: Client ) {
     this._cache.clear();
     this._pending.clear();
+    this._applied.clear();
     this._generation.value += 1;
     return this;
 }
@@ -1296,7 +1330,10 @@ function addNearbyStations( stations: Citibike.LegacyStation[] ): void {
 
     const located = stations.filter(function( s ): s is Located {
         s.nearbyStations = [];
-        return typeof s.latitude === 'number' && typeof s.longitude === 'number';
+        // An infinite latitude used to walk past the end of the list (a
+        // TypeError that failed the whole call) and an infinite longitude
+        // gave neighbours a NaN distance.
+        return hasCoordinates(s.latitude, s.longitude);
     }).toSorted(function( a, b ) {
         return a.latitude - b.latitude;
     });

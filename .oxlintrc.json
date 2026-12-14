@@ -48,7 +48,7 @@
     // _onMouseWheel is OrbitControls' own handler, which the docs page rebinds
     // so a normal scroll still moves the page.
     "eslint/no-underscore-dangle": ["error", {
-      "allow": ["_cache", "_pending", "_generation", "_onMouseWheel"]
+      "allow": ["_cache", "_pending", "_generation", "_applied", "_onMouseWheel"]
     }],
 
     // A chain's last then() in this repo is a side effect: deliver a callback,

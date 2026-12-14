@@ -172,6 +172,16 @@ describe('properties', () => {
           assert.equal(error && error.name, 'CitibikeError', String(error && error.stack));
         }
       }
+      // The 2.x callback API reads the same feeds through its own join and
+      // neighbour search: it reports a failure only with a CitibikeError code.
+      const legacy = await support.called((cb) => client.getStations(cb));
+      if (legacy.ok) {
+        legacy.results.forEach((station) => (station.nearbyStations || []).forEach((n) => {
+          assert.ok(Number.isFinite(n.distance), JSON.stringify(n));
+        }));
+      } else {
+        assert.ok(['EPAYLOAD', 'EPARSE', 'EHTTP'].includes(legacy.code), legacy.error);
+      }
     }), { numRuns: RUNS });
   });
 });
