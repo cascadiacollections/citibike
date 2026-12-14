@@ -118,6 +118,27 @@ describe('sparse station feeds', () => {
     assert.deepEqual(legacy.results.map((s) => s.id), ['full', 7]);
   });
 
+  it('should read counts and legacy ids it cannot use as zero and null, without throwing', async () => {
+    // Arithmetic, comparison or String() on {"toString":0} throws a TypeError.
+    const hostile = { toString: 0 };
+    const client = clientFor({
+      'station_information.json': feed([FULL_INFO]),
+      'station_status.json': feed([Object.assign({}, FULL_STATUS, {
+        legacy_id: hostile, num_bikes_available: hostile, num_ebikes_available: '2',
+        num_docks_available: [hostile], num_bikes_disabled: null, num_docks_disabled: 'many'
+      })])
+    });
+    const [station] = await client.stations();
+    assert.equal(station.legacyId, null);
+    assert.equal(station.bikesAvailable, 0);
+    assert.equal(station.ebikesAvailable, 0);
+    assert.equal(station.classicBikesAvailable, 0);
+    assert.equal(station.docksAvailable, 0);
+    assert.equal(station.bikesDisabled, 0);
+    assert.equal(station.docksDisabled, 0);
+    assert.deepEqual(await client.nearest({ latitude: 40.7, longitude: -74 }, { available: 'bikes' }), []);
+  });
+
   it('should skip stations without coordinates in nearest() and nearbyStations', async () => {
     const client = clientFor({
       'station_information.json': feed([
@@ -217,13 +238,18 @@ describe('cache expiry', () => {
     const client = clientFor({
       'missing_ttl.json': { data: {} },
       'text_ttl.json': { ttl: 'soon', data: {} },
-      'negative_ttl.json': { ttl: -5, data: {} }
+      'negative_ttl.json': { ttl: -5, data: {} },
+      // JSON.parse reads 1e400 as Infinity, which would cache the feed forever.
+      'infinite_ttl.json': '{"ttl":1e400,"data":{}}',
+      // Comparing this with 0 converts it to a primitive, which throws.
+      'object_ttl.json': '{"ttl":{"toString":0},"data":{}}'
     });
-    for (const name of ['missing_ttl', 'text_ttl', 'negative_ttl']) {
+    const names = ['missing_ttl', 'text_ttl', 'negative_ttl', 'infinite_ttl', 'object_ttl'];
+    for (const name of names) {
       await client.feed(name);
       await client.feed(name);
     }
-    assert.equal(client.calls.length, 6);
+    assert.equal(client.calls.length, names.length * 2);
   });
 
   it('should replace the cached feed after fresh: true', async () => {
