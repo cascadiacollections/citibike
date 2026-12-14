@@ -18,6 +18,10 @@ function client( info, status, extra ) {
     }, extra));
 }
 
+function tick() {
+    return new Promise(function( resolve ) { setImmediate(resolve); });
+}
+
 const status = function( id ) {
     return { station_id: id, num_bikes_available: 1, num_docks_available: 1, is_installed: 1, is_renting: 1, is_returning: 1, last_reported: 1 };
 };
@@ -65,4 +69,74 @@ test('fresh and clearCache() are not undone by a request already in flight', asy
     assert.equal((await first).data.v, 1);
     version = 3;
     assert.equal((await c.feed('a')).data.v, 3);
+});
+
+test('an older request landing after a fresh one does not put its older answer back', async function() {
+    let version = 0;
+    const gates = [];
+    const c = new Citibike({
+        restBase: 'http://x',
+        fetch: async function() {
+            const seen = ++version;
+            await new Promise(function( resolve ) { gates.push(resolve); });
+            return { ok: true, status: 200, text: async function() { return JSON.stringify({ last_updated: 1, ttl: 60, data: { v: seen } }); } };
+        }
+    });
+    const first = c.feed('a');
+    await tick();
+    const fresh = c.feed('a', { fresh: true });
+    await tick();
+    gates[1]();
+    assert.equal((await fresh).data.v, 2);
+    gates[0]();
+    assert.equal((await first).data.v, 1);
+    assert.equal((await c.feed('a')).data.v, 2);
+
+    // The other order: a fresh call started first and answered last.
+    const c2Gates = [];
+    let v2 = 0;
+    const c2 = new Citibike({
+        restBase: 'http://x',
+        fetch: async function() {
+            const seen = ++v2;
+            await new Promise(function( resolve ) { c2Gates.push(resolve); });
+            return { ok: true, status: 200, text: async function() { return JSON.stringify({ last_updated: 1, ttl: 60, data: { v: seen } }); } };
+        }
+    });
+    const early = c2.feed('a', { fresh: true });
+    await tick();
+    const late = c2.feed('a');
+    await tick();
+    c2Gates[1]();
+    assert.equal((await late).data.v, 2);
+    c2Gates[0]();
+    assert.equal((await early).data.v, 1);
+    assert.equal((await c2.feed('a')).data.v, 2);
+});
+
+test('getStations() leaves out stations with infinite or out-of-range coordinates', async function() {
+    // JSON.parse reads 1e400 as Infinity. An infinite latitude walked the
+    // neighbour search off the end of its list and failed the whole call;
+    // an infinite longitude gave neighbours a NaN distance.
+    const located = [
+        { station_id: 'a', name: 'a', lat: 40.70, lon: -74 },
+        { station_id: 'b', name: 'b', lat: 40.71, lon: -74 }
+    ];
+    for (const bad of ['{"lat":1e400,"lon":-74}', '{"lat":-1e400,"lon":-74}', '{"lat":40.7,"lon":1e400}', '{"lat":4070,"lon":-74}']) {
+        const info = JSON.stringify({ ttl: 0, data: { stations: located } }).replace(']}}', ',' + bad.replace('{', '{"station_id":"x","name":"x",') + ']}}');
+        const statuses = JSON.stringify({ ttl: 0, data: { stations: [status('a'), status('b'), status('x')] } });
+        const c = new Citibike({
+            restBase: 'http://x',
+            fetch: async function( url ) {
+                return { ok: true, status: 200, text: async function() { return url.includes('information') ? info : statuses; } };
+            }
+        });
+        const result = await new Promise(function( resolve ) { c.getStations(resolve); });
+        assert.equal(result.ok, true, bad + ': ' + result.error);
+        const byId = new Map(result.results.map(function( s ) { return [s.stationId, s]; }));
+        assert.deepEqual(byId.get('x').nearbyStations, [], bad);
+        assert.deepEqual(byId.get('a').nearbyStations.map(function( n ) { return n.id; }), ['b'], bad);
+        assert.ok(Number.isFinite(byId.get('a').nearbyStations[0].distance), bad);
+        assert.deepEqual((await c.nearest({ latitude: 40.7, longitude: -74 })).map(function( s ) { return s.id; }), ['a', 'b'], bad);
+    }
 });
