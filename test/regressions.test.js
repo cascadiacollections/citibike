@@ -122,8 +122,10 @@ test('getStations() leaves out stations with infinite or out-of-range coordinate
         { station_id: 'a', name: 'a', lat: 40.70, lon: -74 },
         { station_id: 'b', name: 'b', lat: 40.71, lon: -74 }
     ];
-    for (const bad of ['{"lat":1e400,"lon":-74}', '{"lat":-1e400,"lon":-74}', '{"lat":40.7,"lon":1e400}', '{"lat":4070,"lon":-74}']) {
-        const info = JSON.stringify({ ttl: 0, data: { stations: located } }).replace(']}}', ',' + bad.replace('{', '{"station_id":"x","name":"x",') + ']}}');
+    for (const bad of ['"lat":1e400,"lon":-74', '"lat":-1e400,"lon":-74', '"lat":40.7,"lon":1e400', '"lat":4070,"lon":-74']) {
+        // Spelled as text: JSON.stringify writes Infinity as null.
+        const info = '{"ttl":0,"data":{"stations":[' + located.map(function( s ) { return JSON.stringify(s); }).join(',') +
+            ',{"station_id":"x","name":"x",' + bad + '}]}}';
         const statuses = JSON.stringify({ ttl: 0, data: { stations: [status('a'), status('b'), status('x')] } });
         const c = new Citibike({
             restBase: 'http://x',
