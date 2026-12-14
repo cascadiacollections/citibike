@@ -936,7 +936,10 @@ function fetchFeed<T extends object>( client: Client, url: string, name: string,
             if (!isFeed(body)) {
                 throw new CitibikeError('EPAYLOAD', 'Unexpected ' + name + ' payload', { url: url });
             }
-            const ttl = body.ttl;
+            // `ttl` comes from the publisher. Only a finite number is used:
+            // comparing an object with 0 converts it to a primitive, which can
+            // throw, and JSON.parse reads 1e400 as Infinity.
+            const ttl = typeof body.ttl === 'number' && Number.isFinite(body.ttl) ? body.ttl : 0;
             // A request that was in flight when clearCache() ran must not
             // put its older answer back.
             if (generation !== client._generation.value) {
@@ -1023,7 +1026,21 @@ function coordinates( point: Citibike.Point, what: string ): { latitude: number;
  * @private
  */
 function legacyId( st: Citibike.GbfsStationStatus ): number | null {
-    return st && /^\d+$/.test(String(st.legacy_id)) ? Number(st.legacy_id) : null;
+    // Only a string or number is converted: String() on an object from the
+    // feed such as {"toString":0} throws.
+    const id: unknown = st && st.legacy_id;
+    return (typeof id === 'string' || typeof id === 'number') && /^\d+$/.test(String(id)) ? Number(id) : null;
+}
+
+/**
+ * A count from `station_status`, or 0 unless it is a finite number. The feed
+ * is published by a third party, and arithmetic or comparison on anything else
+ * converts it to a primitive, which can throw.
+ *
+ * @private
+ */
+function count( value: unknown ): number {
+    return typeof value === 'number' && Number.isFinite(value) ? value : 0;
 }
 
 /**
@@ -1040,8 +1057,8 @@ function joinStations( info: StationInformationFeed, status: StationStatusFeed )
     info.data.stations.forEach(function( meta ) {
         const st = statusById.get(meta.station_id);
         if (!st) return; // no live status (yet) for this station
-        const bikes = st.num_bikes_available || 0
-          , ebikes = st.num_ebikes_available || 0;
+        const bikes = count(st.num_bikes_available)
+          , ebikes = count(st.num_ebikes_available);
         stations.push({
             id: meta.station_id,
             legacyId: legacyId(st),
@@ -1054,9 +1071,9 @@ function joinStations( info: StationInformationFeed, status: StationStatusFeed )
             bikesAvailable: bikes,
             ebikesAvailable: ebikes,
             classicBikesAvailable: Math.max(0, bikes - ebikes),
-            docksAvailable: st.num_docks_available || 0,
-            bikesDisabled: st.num_bikes_disabled || 0,
-            docksDisabled: st.num_docks_disabled || 0,
+            docksAvailable: count(st.num_docks_available),
+            bikesDisabled: count(st.num_bikes_disabled),
+            docksDisabled: count(st.num_docks_disabled),
             isInstalled: !!st.is_installed,
             isRenting: !!st.is_renting,
             isReturning: !!st.is_returning,

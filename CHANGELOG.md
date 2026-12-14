@@ -69,6 +69,12 @@ The callback methods keep their 2.x signatures, and `getStations()` keeps its
  * Fix: a connection dropped after the response headers but before the body
    finished never called the callback. It now calls back with
    `{ ok: false, error: 'Connection closed before response ... finished' }`.
+ * Fix: a feed value that cannot be converted to a primitive, such as
+   `{"toString":0}` in `ttl`, a count or `legacy_id`, rejected with a bare
+   `TypeError`. Counts that are not finite numbers now read as `0` (so a
+   string count such as `"5"` is `0`, not `"5"`), a `legacy_id` that is not a
+   string or number is `null`, and a `ttl` that is not a finite number,
+   including `1e400`, is not cached.
  * Responses are requested with compression, which `fetch` handles itself.
  * Tests run against a local HTTP server with GBFS-shaped fixtures; no network access.
  * The source is now TypeScript (`src/citibike.ts`); `npm run build` compiles it to the
