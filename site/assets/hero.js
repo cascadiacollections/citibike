@@ -854,7 +854,8 @@ function tick() {
       pollFailures = 0;
       lastOk = Date.now();
       sawLive = true;
-      liveUnix = body.t | 0;
+      // Not `| 0`: Unix seconds pass 2^31 - 1 in January 2038.
+      liveUnix = typeof body.t === 'number' && Number.isFinite(body.t) ? body.t : 0;
       mode = 'live';
       if (sceneApi) sceneApi.apply(body.s);
       else applyStatsOnly(body.s);

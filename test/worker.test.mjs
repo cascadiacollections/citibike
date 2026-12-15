@@ -187,6 +187,43 @@ describe('compactStatus()', () => {
     ]);
   });
 
+  it('should read one hostile station as 0s or skip it, not fail the feed', () => {
+    // JSON can spell objects whose conversion to a primitive throws. One of
+    // them anywhere used to turn the whole response into a 502.
+    const hostile = { toString: 0 };
+    const compact = compactStatus({
+      last_updated: hostile,
+      data: {
+        stations: [
+          { station_id: 'a', legacy_id: hostile, num_bikes_available: hostile },
+          { station_id: hostile, num_bikes_available: 1 },
+          { station_id: ['b'], num_bikes_available: 1 },
+          { station_id: 'c', legacy_id: '3', num_docks_available: [hostile] }
+        ]
+      }
+    });
+    assert.deepEqual(compact, {
+      t: 0,
+      ttl: 60,
+      s: [
+        [3, 0, 0, 0, 0],
+        ['a', 0, 0, 0, 0]
+      ]
+    });
+  });
+
+  it('should keep counts and last_updated past 2^31 - 1 positive', () => {
+    // `| 0` wrapped them: last_updated does that on 2038-01-19.
+    const compact = compactStatus({
+      last_updated: 2200000000,
+      data: {
+        stations: [{ station_id: 'a', num_bikes_available: 3e9, num_docks_available: -2 }]
+      }
+    });
+    assert.equal(compact.t, 2200000000);
+    assert.deepEqual(compact.s, [['a', 2147483647, 0, 0, 0]]);
+  });
+
   it('should throw for anything that is not a station_status feed', () => {
     [null, undefined, 'feed', {}, { data: null }, { data: {} }, { data: { stations: {} } }].forEach(
       (feed) => {

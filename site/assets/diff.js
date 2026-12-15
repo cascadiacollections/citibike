@@ -6,7 +6,9 @@ export function bikeDeltas(previous, rows) {
     const row = rows[i];
     const id = row[0];
     const bikes = row[1] | 0;
-    const before = previous[id];
+    // Own keys only: an id such as "toString" found Object.prototype's
+    // function and became a NaN change.
+    const before = Object.hasOwn(previous, id) ? previous[id] : null;
     if (before == null || before === bikes) continue;
     out.push({
       id: id,
