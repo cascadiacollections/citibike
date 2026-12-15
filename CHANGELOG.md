@@ -82,6 +82,15 @@ The callback methods keep their 2.x signatures, and `getStations()` keeps its
   `nearest()` skips it.
 - Fix: a request that started before a `{ fresh: true }` call but finished
   after it put its older answer back in the cache.
+- Fix: an option set to `undefined`, as in `{ timeout: config.timeout }`,
+  replaced its default. `timeout` and `cache` were turned off, and an
+  undefined URL option made `stations()` and `getStations()` throw a
+  `TypeError` instead of rejecting or calling back. Options set to `undefined`
+  now keep their defaults, and a URL option that is not a string fails with
+  `ENETWORK`.
+- Fix: `timeout` relied on `fetch` honouring its `signal`. A `fetch` option
+  that ignored it never timed out, and every later call for the same feed
+  joined the hung request. The timeout now applies whatever `fetch` does.
 - Responses are requested with compression, which `fetch` handles itself.
 - Tests run against a local HTTP server with GBFS-shaped fixtures; no network access.
 - The source is now TypeScript (`src/citibike.ts`); `npm run build` compiles it to the

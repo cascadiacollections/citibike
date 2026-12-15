@@ -146,6 +146,39 @@ describe('buildRows()', () => {
     );
   });
 
+  it('should leave out stations with infinite or out-of-range coordinates', () => {
+    // JSON.stringify writes Infinity as null, which the page decoded as the
+    // corner of the map; latitude 4070 stretched the map until the city was a dot.
+    const rows = buildRows([
+      station({ legacyId: 1, latitude: Infinity }),
+      station({ legacyId: 2, longitude: -Infinity }),
+      station({ legacyId: 3, latitude: Number.NaN }),
+      station({ legacyId: 4, latitude: 4070 }),
+      station({ legacyId: 5, longitude: -181 }),
+      station({ legacyId: 6 })
+    ]);
+    assert.deepEqual(
+      rows.map((r) => r[0]),
+      [6]
+    );
+  });
+
+  it('should accept ids that are Object.prototype keys, and only string names', () => {
+    // A plain-object "seen" list already had toString, so the refresh failed
+    // with "Duplicate station id toString".
+    const rows = buildRows([
+      station({ legacyId: null, id: 'toString' }),
+      station({ legacyId: null, id: '__proto__' }),
+      station({ legacyId: null, id: 'constructor' }),
+      station({ legacyId: null, id: { toString: 0 } }),
+      station({ legacyId: 7, name: { toString: 0 } })
+    ]);
+    assert.deepEqual(
+      rows.map((r) => r[0]),
+      ['__proto__', 'constructor', 'toString']
+    );
+  });
+
   it('should throw when two stations end up with the same id', () => {
     assert.throws(() => buildRows([station(), station({ id: 'uuid-b' })]), {
       message: 'Duplicate station id 72'

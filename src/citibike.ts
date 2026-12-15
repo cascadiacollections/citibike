@@ -325,7 +325,8 @@ interface Citibike {
 interface CitibikeConstructor {
   /**
    * Client for Citi Bike's public GBFS feeds. Works with or without `new`.
-   * Every option is optional; options you pass override the defaults.
+   * Every option is optional; options you pass override the defaults, and an
+   * option set to `undefined` keeps its default.
    *
    * The client has two sets of methods. The promise methods
    * ({@link Citibike#stations}, {@link Citibike#station}, {@link Citibike#nearest}
@@ -759,9 +760,9 @@ const Citibike: CitibikeConstructor = function (
     stationStatusURL: '/station_status.json'
   };
 
-  options = options || {};
+  options = definedOnly(options || {});
   this.options = Object.assign({}, this.defaults, options, {
-    headers: Object.assign({}, this.defaults.headers, options.headers)
+    headers: Object.assign({}, this.defaults.headers, definedOnly(options.headers || {}))
   });
 
   // Feed cache and in-flight requests, both keyed by URL. Not enumerable, so
@@ -774,6 +775,23 @@ const Citibike: CitibikeConstructor = function (
   // stored (or that emptied the entry), so an older one can't overwrite it.
   Object.defineProperty(this, '_applied', { value: new Map() });
 } as unknown as CitibikeConstructor;
+
+/**
+ * A copy of `options` without the keys whose value is `undefined`, so
+ * `{ timeout: config.timeout }` with no `config.timeout` keeps the default.
+ * Copied over the defaults as is, `undefined` turned the timeout and the
+ * cache off and made every station method throw a TypeError.
+ *
+ * @private
+ */
+function definedOnly<T extends object>(options: T): Partial<T> {
+  const out: Partial<T> = {};
+  for (const [key, value] of Object.entries(options)) {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- key and value come from `options` itself
+    if (value !== undefined) out[key as keyof T] = value as T[keyof T];
+  }
+  return out;
+}
 
 /**
  * `options.timeout` as AbortSignal.timeout accepts it: a whole number of
@@ -836,7 +854,10 @@ function deliver<T>(promise: Promise<T>, callback: (data: T | Citibike.ErrorResu
  * @private
  */
 function resolveURL(client: Citibike, url: string): string {
-  return url.charAt(0) == '/' ? client.options.restBase + url : url;
+  // A URL option set to null (or anything but a string) is passed on to
+  // fetch, which rejects. Reading it with charAt threw from the promise
+  // methods synchronously, leaving the other feed's request unhandled.
+  return typeof url === 'string' && url.charAt(0) == '/' ? client.options.restBase + url : url;
 }
 
 /**
@@ -911,14 +932,41 @@ async function request(client: Citibike, url: string): Promise<unknown> {
     return new CitibikeError('ENETWORK', message, { url: url, cause: error });
   }
 
+  // The timer is raced as well as passed on: a `fetch` option that ignores
+  // `signal` used to hang past the timeout, and every later call joined
+  // that request, so the client never answered again.
+  function beforeTimeout<V>(step: Promise<V>): Promise<V> {
+    if (!timer) return step;
+    const t = timer;
+    return new Promise(function (resolve, reject) {
+      function onTimeout() {
+        reject(t.reason);
+      }
+      if (t.aborted) return onTimeout();
+      t.addEventListener('abort', onTimeout, { once: true });
+      step.then(
+        function (value) {
+          t.removeEventListener('abort', onTimeout);
+          return resolve(value);
+        },
+        function (error) {
+          t.removeEventListener('abort', onTimeout);
+          return reject(error);
+        }
+      );
+    });
+  }
+
   try {
-    res = await doFetch(url, { headers: client.options.headers, signal: timer });
+    res = await beforeTimeout(
+      Promise.resolve(doFetch(url, { headers: client.options.headers, signal: timer }))
+    );
   } catch (e) {
     throw transportError(e, false);
   }
 
   try {
-    body = await res.text();
+    body = await beforeTimeout(Promise.resolve(res.text()));
   } catch (e) {
     throw transportError(e, true);
   }

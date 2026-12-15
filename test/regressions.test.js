@@ -239,3 +239,115 @@ test('getStations() leaves out stations with infinite or out-of-range coordinate
     );
   }
 });
+
+test('options set to undefined keep their defaults', async function () {
+  // `{ timeout: config.timeout }` with no config.timeout turned the timeout
+  // and the cache off, and an undefined URL option made stations() throw.
+  const c = new Citibike({
+    timeout: undefined,
+    cache: undefined,
+    restBase: undefined,
+    stationInformationURL: undefined,
+    stationStatusURL: undefined,
+    fetch: undefined,
+    headers: { 'User-Agent': undefined, 'X-Kept': 'yes' }
+  });
+  assert.deepEqual(
+    c.options,
+    Object.assign({}, c.defaults, {
+      headers: Object.assign({}, c.defaults.headers, { 'X-Kept': 'yes' })
+    })
+  );
+
+  const seen = [];
+  const d = new Citibike({
+    timeout: undefined,
+    cache: undefined,
+    restBase: 'http://x',
+    fetch: async function (url, init) {
+      seen.push(init.signal);
+      return {
+        ok: true,
+        status: 200,
+        text: async function () {
+          return JSON.stringify({ last_updated: 1, ttl: 60, data: {} });
+        }
+      };
+    }
+  });
+  await d.feed('a');
+  await d.feed('a');
+  assert.equal(seen.length, 1, 'the second call is answered from the cache');
+  assert.ok(seen[0] instanceof AbortSignal, 'the request has a timeout');
+});
+
+test('a URL option that is not a string rejects instead of throwing', async function () {
+  const fetched = [];
+  const c = new Citibike({
+    restBase: 'http://x',
+    stationStatusURL: null,
+    fetch: async function (url) {
+      fetched.push(url);
+      throw new TypeError('Invalid URL');
+    }
+  });
+  let promise;
+  assert.doesNotThrow(function () {
+    promise = c.stations();
+  });
+  await assert.rejects(promise, { name: 'CitibikeError', code: 'ENETWORK' });
+  const result = await new Promise(function (resolve) {
+    c.getStations(resolve);
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.code, 'ENETWORK');
+  assert.ok(fetched.includes(null));
+});
+
+test('a fetch option that ignores the signal still times out', async function () {
+  // The timeout used to rely on fetch honouring `signal`. One that did not
+  // hung, and every later call joined the hung request.
+  const timers = [];
+  function later(value) {
+    return new Promise(function (resolve) {
+      timers.push(setTimeout(resolve, 2000, value));
+    });
+  }
+  const answer = {
+    ok: true,
+    status: 200,
+    text: async function () {
+      return JSON.stringify({ last_updated: 1, ttl: 60, data: {} });
+    }
+  };
+  let calls = 0;
+  const headers = new Citibike({
+    restBase: 'http://x',
+    timeout: 30,
+    fetch: function () {
+      calls += 1;
+      return later(answer);
+    }
+  });
+  const body = new Citibike({
+    restBase: 'http://x',
+    timeout: 30,
+    fetch: async function () {
+      return {
+        ok: true,
+        status: 200,
+        text: function () {
+          return later('{}');
+        }
+      };
+    }
+  });
+  try {
+    await assert.rejects(headers.feed('a'), { name: 'CitibikeError', code: 'ETIMEDOUT' });
+    await assert.rejects(headers.feed('a'), { name: 'CitibikeError', code: 'ETIMEDOUT' });
+    assert.equal(calls, 2, 'the second call starts its own request');
+    await assert.rejects(body.feed('a'), { name: 'CitibikeError', code: 'ETIMEDOUT' });
+  } finally {
+    timers.forEach(clearTimeout);
+  }
+});

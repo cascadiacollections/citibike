@@ -46,21 +46,38 @@ function cmpId(a, b) {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
+// Finite and in range. JSON.stringify writes Infinity and NaN as null, which
+// the page reads back as the corner (lat0, lon0); an out-of-range latitude
+// stretched the map until the city was a dot.
+function hasCoordinates(lat, lon) {
+  return (
+    typeof lat === 'number' &&
+    typeof lon === 'number' &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lon) &&
+    Math.abs(lat) <= 90 &&
+    Math.abs(lon) <= 180
+  );
+}
+
 /**
  * Turns what stations() resolves with into the snapshot rows, sorted by id:
  * numeric ids first, in order, then string ids. Stations without a name, an
- * id or coordinates are left out. Throws if two stations share an id.
+ * id or usable coordinates are left out. Throws if two stations share an id.
  */
 function buildRows(all) {
   var stations = [];
-  var seen = {};
+  // A Set: in a plain object, ids such as "toString" were already "seen", and
+  // the refresh failed with "Duplicate station id".
+  var seen = new Set();
   all.forEach(function (s) {
-    if (typeof s.latitude !== 'number' || typeof s.longitude !== 'number') return;
-    if (!s.id || !s.name) return;
+    if (!hasCoordinates(s.latitude, s.longitude)) return;
+    if (typeof s.id !== 'string' && typeof s.id !== 'number') return;
+    if (!s.id || typeof s.name !== 'string' || !s.name) return;
     var id = s.legacyId !== null ? s.legacyId : s.id;
     var key = String(id);
-    if (seen[key]) throw new Error('Duplicate station id ' + key);
-    seen[key] = true;
+    if (seen.has(key)) throw new Error('Duplicate station id ' + key);
+    seen.add(key);
     stations.push([
       id,
       s.name,

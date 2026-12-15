@@ -18,6 +18,25 @@ const UPSTREAM = 'https://gbfs.lyft.com/gbfs/1.1/bkn/en/station_status.json';
 const PAGES_ORIGIN = 'https://cascadiacollections.github.io';
 const MAX_BODY = 5 * 1024 * 1024;
 const TTL = 60;
+const COUNT_MAX = 2147483647;
+
+// A whole number from 0 to `max` read from the feed, or 0. The feed is a third
+// party's: `| 0` threw on an object such as {"toString":0}, failing the whole
+// response over one station, and wrapped values past 2^31 - 1 to negative
+// numbers (last_updated does that in January 2038).
+function whole(value, max) {
+  if (value !== null && typeof value === 'object') return 0;
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.max(0, Math.min(Math.trunc(n), max)) : 0;
+}
+
+// A string or finite number. String() on an object can throw, and JSON
+// writes an infinite id (1e400) as null.
+function idOf(value) {
+  return typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value))
+    ? value
+    : null;
+}
 
 export function compactStatus(feed) {
   const list = feed && feed.data && Array.isArray(feed.data.stations) ? feed.data.stations : null;
@@ -27,14 +46,15 @@ export function compactStatus(feed) {
   for (let i = 0; i < list.length; i++) {
     const st = list[i];
     if (!st) continue;
-    const legacy = st.legacy_id;
-    const id = /^\d+$/.test(String(legacy)) ? Number(legacy) : st.station_id;
-    if (id == null || id === '') continue;
+    const legacy = idOf(st.legacy_id);
+    const id =
+      legacy !== null && /^\d+$/.test(String(legacy)) ? Number(legacy) : idOf(st.station_id);
+    if (id === null || id === '') continue;
     byId.set(id, [
       id,
-      st.num_bikes_available | 0,
-      st.num_ebikes_available | 0,
-      st.num_docks_available | 0,
+      whole(st.num_bikes_available, COUNT_MAX),
+      whole(st.num_ebikes_available, COUNT_MAX),
+      whole(st.num_docks_available, COUNT_MAX),
       st.is_installed && st.is_renting ? 1 : 0
     ]);
   }
@@ -45,7 +65,7 @@ export function compactStatus(feed) {
     return String(a[0]) < String(b[0]) ? -1 : String(a[0]) > String(b[0]) ? 1 : 0;
   });
 
-  return { t: feed.last_updated | 0, ttl: TTL, s: s };
+  return { t: whole(feed.last_updated, Number.MAX_SAFE_INTEGER), ttl: TTL, s: s };
 }
 
 function log(level, fields) {

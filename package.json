@@ -54,7 +54,7 @@
     "test": "node --test \"test/*.test.js\" \"test/*.test.mjs\" && npm run test:types",
     "test:types": "node scripts/typecheck.js",
     "test:bun": "bun run build && bun test ./test/",
-    "coverage": "npm run build && node --test --experimental-test-coverage --test-coverage-include=\"lib/**\" --test-coverage-include=\"src/**\" --test-coverage-include=\"scripts/snapshot-stations.js\" --test-coverage-include=\"worker/src/**\" --test-coverage-lines=99 --test-coverage-branches=98 --test-coverage-functions=98 \"test/*.test.js\" \"test/*.test.mjs\"",
+    "coverage": "npm run build && node --test --experimental-test-coverage --test-coverage-include=\"lib/**\" --test-coverage-include=\"src/**\" --test-coverage-include=\"scripts/snapshot-stations.js\" --test-coverage-include=\"worker/src/**\" --test-coverage-include=\"site/assets/**\" --test-coverage-lines=99 --test-coverage-branches=98 --test-coverage-functions=98 \"test/*.test.js\" \"test/*.test.mjs\"",
     "check:pkg": "publint --strict && attw --pack .",
     "docs": "node scripts/build-docs.js",
     "docs:check": "node scripts/check-site.js",
