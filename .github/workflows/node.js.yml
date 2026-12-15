@@ -27,23 +27,23 @@ on:
   push:
     branches: [main]
     paths:
-      - "**"
-      - "!site/**"
-      - "!**/*.md"
-      - "!LICENSE"
-      - "!.devcontainer/**"
-      - "!.github/**"
-      - ".github/workflows/node.js.yml"
+      - '**'
+      - '!site/**'
+      - '!**/*.md'
+      - '!LICENSE'
+      - '!.devcontainer/**'
+      - '!.github/**'
+      - '.github/workflows/node.js.yml'
   pull_request:
     branches: [main]
     paths:
-      - "**"
-      - "!site/**"
-      - "!**/*.md"
-      - "!LICENSE"
-      - "!.devcontainer/**"
-      - "!.github/**"
-      - ".github/workflows/node.js.yml"
+      - '**'
+      - '!site/**'
+      - '!**/*.md'
+      - '!LICENSE'
+      - '!.devcontainer/**'
+      - '!.github/**'
+      - '.github/workflows/node.js.yml'
 
 permissions:
   contents: read
@@ -77,6 +77,7 @@ jobs:
 
       - run: npm ci
       - run: npm run lint
+      - run: npm run format:check
       - run: npm run build
       - run: npm test
 
@@ -127,8 +128,9 @@ jobs:
       # Keep the version in step with the Bun image in .devcontainer/Dockerfile.
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: "1.4.5"
+          bun-version: '1.4.5'
 
       - run: npm ci
+      - run: npm run format:check
       # test:bun builds lib/ first, then runs the whole suite with `bun test`.
       - run: bun run test:bun

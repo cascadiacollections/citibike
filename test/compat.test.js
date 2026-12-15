@@ -27,7 +27,10 @@ const ROUTES = {
 const MILES = 1609.344;
 
 function approximately(actual, expected, delta) {
-  assert.ok(Math.abs(actual - expected) <= delta, actual + ' is not within ' + delta + ' of ' + expected);
+  assert.ok(
+    Math.abs(actual - expected) <= delta,
+    actual + ' is not within ' + delta + ' of ' + expected
+  );
 }
 
 describe('2.x compatibility', () => {
@@ -75,9 +78,13 @@ describe('2.x compatibility', () => {
 
       // Brute force over every pair is the reference.
       data.results.forEach((s) => {
-        const expected = data.results.filter((o) => o !== s).map((o) => {
-          return { id: o.id, distance: Citibike.distance(s, o) / MILES };
-        }).toSorted((a, b) => a.distance - b.distance).slice(0, 5);
+        const expected = data.results
+          .filter((o) => o !== s)
+          .map((o) => {
+            return { id: o.id, distance: Citibike.distance(s, o) / MILES };
+          })
+          .toSorted((a, b) => a.distance - b.distance)
+          .slice(0, 5);
 
         assert.equal(s.nearbyStations.length, 5);
         s.nearbyStations.forEach((n, i) => {
@@ -145,7 +152,11 @@ describe('2.x compatibility', () => {
         });
       });
       // Once, as an uncaught exception, and not as an unhandled rejection.
-      assert.deepEqual(result, { code: 0, stdout: 'uncaughtException: from the callback\n', stderr: '' });
+      assert.deepEqual(result, {
+        code: 0,
+        stdout: 'uncaughtException: from the callback\n',
+        stderr: ''
+      });
     });
   });
 

@@ -13,7 +13,7 @@ const defaults = {
   apiKey: null,
 
   headers: {
-    'Accept': 'application/json',
+    Accept: 'application/json',
     'User-Agent': 'node-citibike/' + pkg.version
   },
 
@@ -54,7 +54,7 @@ describe('Create citibike client', () => {
       assert.equal(citibike.options.apiKey, 'users_key');
       assert.equal(citibike.options.restBase, 'http://localhost:8080/gbfs');
       assert.deepEqual(citibike.options.headers, {
-        'Accept': 'application/json',
+        Accept: 'application/json',
         'User-Agent': 'node-citibike/' + pkg.version,
         'X-Test': '1'
       });

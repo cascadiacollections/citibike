@@ -7,18 +7,20 @@
 var Citibike = require('../..');
 
 var client = new Citibike({
-  fetch: function() {
-    return Promise.resolve(new Response(JSON.stringify({ last_updated: 1, ttl: 60, data: { stations: [] } })));
+  fetch: function () {
+    return Promise.resolve(
+      new Response(JSON.stringify({ last_updated: 1, ttl: 60, data: { stations: [] } }))
+    );
   }
 });
 
-process.on('uncaughtException', function(error) {
+process.on('uncaughtException', function (error) {
   console.log('uncaughtException: ' + error.message);
 });
-process.on('unhandledRejection', function(reason) {
+process.on('unhandledRejection', function (reason) {
   console.log('unhandledRejection: ' + (reason && reason.message));
 });
 
-client.getStations(function() {
+client.getStations(function () {
   throw new Error('from the callback');
 });

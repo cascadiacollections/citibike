@@ -98,7 +98,11 @@ describe('error shapes', () => {
           required: true,
           exists: true,
           languages: [
-            { lang: 'en', exists: true, errors: [stationError(0), stationError(1), stationError(2)] },
+            {
+              lang: 'en',
+              exists: true,
+              errors: [stationError(0), stationError(1), stationError(2)]
+            },
             { lang: 'fr', exists: true, errors: [stationError(0), stationError(4)] }
           ]
         },
@@ -131,11 +135,14 @@ describe('error shapes', () => {
     };
 
     const shapes = gbfsScript.shapesFromReport(report);
-    assert.deepEqual(shapes.map((shape) => shape.file + ' ' + shape.keyword), [
-      'station_status.json minimum',
-      'system_pricing_plans.json type',
-      'system_pricing_plans.json type'
-    ]);
+    assert.deepEqual(
+      shapes.map((shape) => shape.file + ' ' + shape.keyword),
+      [
+        'station_status.json minimum',
+        'system_pricing_plans.json type',
+        'system_pricing_plans.json type'
+      ]
+    );
     assert.equal(shapes[0].sample.instancePath, '/data/stations/0/last_reported');
     assert.equal(shapes.filter((shape) => shape.schemaPath.endsWith('/price/type')).length, 1);
     assert.equal(shapes.filter((shape) => shape.schemaPath.endsWith('/is_taxable/type')).length, 1);
@@ -143,42 +150,55 @@ describe('error shapes', () => {
 
   it('should treat a missing required file as one shape', () => {
     const shapes = gbfsScript.shapesFromReport({
-      files: [{
-        file: 'system_information.json',
-        required: true,
-        exists: false,
-        errors: false,
-        languages: [
-          { lang: 'en', exists: false, errors: false },
-          { lang: 'fr', exists: false, errors: false }
-        ]
-      }]
+      files: [
+        {
+          file: 'system_information.json',
+          required: true,
+          exists: false,
+          errors: false,
+          languages: [
+            { lang: 'en', exists: false, errors: false },
+            { lang: 'fr', exists: false, errors: false }
+          ]
+        }
+      ]
     });
-    assert.deepEqual(shapes, [{ file: 'system_information.json', schemaPath: '', keyword: 'missing' }]);
+    assert.deepEqual(shapes, [
+      { file: 'system_information.json', schemaPath: '', keyword: 'missing' }
+    ]);
   });
 
   it('should ignore notes and samples when comparing to the baseline', () => {
-    const current = [{
-      file: 'gbfs.json',
-      schemaPath: '#/name/enum',
-      keyword: 'enum',
-      sample: { instancePath: '/data/en/feeds/1/name', message: 'must be equal to one of the allowed values' }
-    }];
-    const baseline = [{
-      file: 'gbfs.json',
-      schemaPath: '#/name/enum',
-      keyword: 'enum',
-      note: 'already known'
-    }];
+    const current = [
+      {
+        file: 'gbfs.json',
+        schemaPath: '#/name/enum',
+        keyword: 'enum',
+        sample: {
+          instancePath: '/data/en/feeds/1/name',
+          message: 'must be equal to one of the allowed values'
+        }
+      }
+    ];
+    const baseline = [
+      {
+        file: 'gbfs.json',
+        schemaPath: '#/name/enum',
+        keyword: 'enum',
+        note: 'already known'
+      }
+    ];
     const same = gbfsScript.diffShapes(baseline, current);
     assert.deepEqual(same.newShapes, []);
     assert.deepEqual(same.resolvedShapes, []);
 
-    const extra = current.concat([{
-      file: 'station_status.json',
-      schemaPath: '#/properties/last_reported/minimum',
-      keyword: 'minimum'
-    }]);
+    const extra = current.concat([
+      {
+        file: 'station_status.json',
+        schemaPath: '#/properties/last_reported/minimum',
+        keyword: 'minimum'
+      }
+    ]);
     const changed = gbfsScript.diffShapes(baseline, extra);
     assert.equal(changed.newShapes.length, 1);
     assert.equal(changed.newShapes[0].file, 'station_status.json');
@@ -186,31 +206,47 @@ describe('error shapes', () => {
   });
 
   it('should describe the shapes the live 1.1 feed is already known for', () => {
-    assert.match(gbfsScript.noteFor({
-      file: 'gbfs.json',
-      schemaPath: '#/properties/data/patternProperties/x/properties/feeds/items/properties/name/enum',
-      keyword: 'enum'
-    }), /ebikes_at_stations/);
-    assert.match(gbfsScript.noteFor({
-      file: 'gbfs_versions.json',
-      schemaPath: '#/properties/data/properties/versions/items/properties/version/enum',
-      keyword: 'enum'
-    }), /v1\.1/);
-    assert.match(gbfsScript.noteFor({
-      file: 'station_status.json',
-      schemaPath: '#/properties/data/properties/stations/items/properties/last_reported/minimum',
-      keyword: 'minimum'
-    }), /last_reported/);
-    assert.match(gbfsScript.noteFor({
-      file: 'system_pricing_plans.json',
-      schemaPath: '#/properties/data/properties/plans/items/properties/price/type',
-      keyword: 'type'
-    }), /price/);
-    assert.match(gbfsScript.noteFor({
-      file: 'system_pricing_plans.json',
-      schemaPath: '#/properties/data/properties/plans/items/properties/is_taxable/type',
-      keyword: 'type'
-    }), /is_taxable/);
+    assert.match(
+      gbfsScript.noteFor({
+        file: 'gbfs.json',
+        schemaPath:
+          '#/properties/data/patternProperties/x/properties/feeds/items/properties/name/enum',
+        keyword: 'enum'
+      }),
+      /ebikes_at_stations/
+    );
+    assert.match(
+      gbfsScript.noteFor({
+        file: 'gbfs_versions.json',
+        schemaPath: '#/properties/data/properties/versions/items/properties/version/enum',
+        keyword: 'enum'
+      }),
+      /v1\.1/
+    );
+    assert.match(
+      gbfsScript.noteFor({
+        file: 'station_status.json',
+        schemaPath: '#/properties/data/properties/stations/items/properties/last_reported/minimum',
+        keyword: 'minimum'
+      }),
+      /last_reported/
+    );
+    assert.match(
+      gbfsScript.noteFor({
+        file: 'system_pricing_plans.json',
+        schemaPath: '#/properties/data/properties/plans/items/properties/price/type',
+        keyword: 'type'
+      }),
+      /price/
+    );
+    assert.match(
+      gbfsScript.noteFor({
+        file: 'system_pricing_plans.json',
+        schemaPath: '#/properties/data/properties/plans/items/properties/is_taxable/type',
+        keyword: 'type'
+      }),
+      /is_taxable/
+    );
   });
 });
 
@@ -223,7 +259,10 @@ describe('GBFS 1.1 baseline', () => {
     assert.equal(baseline.docked, true);
     assert.equal(baseline.validatorVersion, '1.0.18');
     assert.deepEqual(
-      baseline.shapes.map((shape) => shape.file + ' ' + shape.keyword + ' ' + shape.schemaPath.split('/').slice(-2).join('/')),
+      baseline.shapes.map(
+        (shape) =>
+          shape.file + ' ' + shape.keyword + ' ' + shape.schemaPath.split('/').slice(-2).join('/')
+      ),
       [
         'gbfs.json enum name/enum',
         'gbfs_versions.json enum version/enum',
@@ -246,7 +285,9 @@ describe('GBFS 1.1 baseline', () => {
 
 describe('tolerance fixtures', () => {
   it('should keep the loose station_status fixture mixed', () => {
-    const status = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'station_status.json'), 'utf8'));
+    const status = JSON.parse(
+      fs.readFileSync(path.join(__dirname, 'fixtures', 'station_status.json'), 'utf8')
+    );
     assert.equal(status.version, '2.3');
     const flags = status.data.stations.map((station) => station.is_installed);
     assert.ok(flags.indexOf(true) !== -1);
@@ -265,7 +306,10 @@ describe('package boundary', () => {
 });
 
 describe('scheduled workflow', () => {
-  const workflow = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'gbfs-validate.yml'), 'utf8');
+  const workflow = fs.readFileSync(
+    path.join(__dirname, '..', '.github', 'workflows', 'gbfs-validate.yml'),
+    'utf8'
+  );
 
   it('should run once on a schedule, not on pull requests', () => {
     assert.match(workflow, /schedule:/);

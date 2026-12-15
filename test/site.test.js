@@ -19,9 +19,14 @@ const root = path.join(__dirname, '..');
 
 function run(script) {
   return new Promise((resolve) => {
-    execFile(process.execPath, [path.join(root, 'scripts', script)], { cwd: root }, (error, stdout, stderr) => {
-      resolve({ code: error ? error.code : 0, stdout: stdout, stderr: stderr });
-    });
+    execFile(
+      process.execPath,
+      [path.join(root, 'scripts', script)],
+      { cwd: root },
+      (error, stdout, stderr) => {
+        resolve({ code: error ? error.code : 0, stdout: stdout, stderr: stderr });
+      }
+    );
   });
 }
 
@@ -32,8 +37,21 @@ describe('docs site', () => {
     assert.match(build.stdout, /Wrote site\/api\/index\.html \(\d+ methods, \d+ types\)/);
 
     const html = fs.readFileSync(path.join(root, 'site', 'api', 'index.html'), 'utf8');
-    ['stations', 'station', 'nearest', 'feed', 'clearCache', 'getStations', 'get', 'getBranches', 'getHelmets'].forEach((method) => {
-      assert.ok(html.indexOf('id="' + method + '"') !== -1, 'the API reference has no section for ' + method + '()');
+    [
+      'stations',
+      'station',
+      'nearest',
+      'feed',
+      'clearCache',
+      'getStations',
+      'get',
+      'getBranches',
+      'getHelmets'
+    ].forEach((method) => {
+      assert.ok(
+        html.indexOf('id="' + method + '"') !== -1,
+        'the API reference has no section for ' + method + '()'
+      );
     });
 
     const check = await run('check-site.js');

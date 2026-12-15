@@ -10,7 +10,7 @@
   // suspicious and perf are the extra categories that pay off in a TypeScript
   // library (bad assertions, dropped promises, accidental mutations, wasted
   // copies). style, pedantic, restriction and nursery are left off: they are
-  // opinionated or unstable, and this repo has no formatter to match them.
+  // opinionated or unstable. oxfmt owns layout.
   "categories": {
     "correctness": "error",
     "suspicious": "error",
@@ -47,9 +47,12 @@
     // Object.defineProperty so they stay off the enumerable public shape.
     // _onMouseWheel is OrbitControls' own handler, which the docs page rebinds
     // so a normal scroll still moves the page.
-    "eslint/no-underscore-dangle": ["error", {
-      "allow": ["_cache", "_pending", "_generation", "_applied", "_onMouseWheel"]
-    }],
+    "eslint/no-underscore-dangle": [
+      "error",
+      {
+        "allow": ["_cache", "_pending", "_generation", "_applied", "_onMouseWheel"]
+      }
+    ],
 
     // A chain's last then() in this repo is a side effect: deliver a callback,
     // finish a CLI run, or update the page. A then() that drops a value before

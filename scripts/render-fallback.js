@@ -47,7 +47,7 @@ function crcTable() {
   var table = new Uint32Array(256);
   for (var n = 0; n < 256; n++) {
     var c = n;
-    for (var k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+    for (var k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
     table[n] = c >>> 0;
   }
   return table;
@@ -132,7 +132,10 @@ function has(tool) {
 
 function run(tool, args, options) {
   var res = spawnSync(tool, args, Object.assign({ stdio: ['ignore', 'pipe', 'inherit'] }, options));
-  if (res.error) throw new Error(tool + ' is not installed (' + res.error.code + '). See the note at the top of this file.');
+  if (res.error)
+    throw new Error(
+      tool + ' is not installed (' + res.error.code + '). See the note at the top of this file.'
+    );
   if (res.status !== 0) throw new Error(tool + ' ' + args.join(' ') + ' exited with ' + res.status);
   return res.stdout;
 }
@@ -157,7 +160,10 @@ function renderIcons() {
   var small = path.join(root, 'site/assets/favicon-32.png');
   var touch = path.join(root, 'site/assets/apple-touch-icon.png');
   fs.writeFileSync(small, run('rsvg-convert', ['--width', '32', '--height', '32', svg]));
-  fs.writeFileSync(touch, run('rsvg-convert', ['--width', '180', '--height', '180', '--background-color', '#0b5cab', svg]));
+  fs.writeFileSync(
+    touch,
+    run('rsvg-convert', ['--width', '180', '--height', '180', '--background-color', '#0b5cab', svg])
+  );
   [small, touch].forEach(function (file) {
     optimizePNG(file);
     report(file);
@@ -196,12 +202,7 @@ function colorFor(s) {
   if (!s.active) return [140, 152, 168, 180];
   if (s.bikes <= 0) return [92, 110, 130, 210];
   var ratio = s.bikes > 0 ? Math.max(0, Math.min(1, s.ebikes / s.bikes)) : 0;
-  return [
-    20 + (224 - 20) * ratio,
-    110 + (138 - 110) * ratio,
-    196 + (36 - 196) * ratio,
-    235
-  ];
+  return [20 + (224 - 20) * ratio, 110 + (138 - 110) * ratio, 196 + (36 - 196) * ratio, 235];
 }
 
 async function renderFallback() {
@@ -209,9 +210,14 @@ async function renderFallback() {
   var projectMod = await import(pathToFileURL(path.join(root, 'site/assets/project.js')).href);
   var payload = JSON.parse(fs.readFileSync(path.join(root, 'site/data/stations.json'), 'utf8'));
   var list = stationsMod.decodeStations(payload);
-  var pts = list.map(function (s) { return projectMod.project(s.lat, s.lon); });
+  var pts = list.map(function (s) {
+    return projectMod.project(s.lat, s.lon);
+  });
 
-  var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  var minX = Infinity,
+    maxX = -Infinity,
+    minY = Infinity,
+    maxY = -Infinity;
   pts.forEach(function (p) {
     if (p[0] < minX) minX = p[0];
     if (p[0] > maxX) maxX = p[0];
@@ -224,8 +230,12 @@ async function renderFallback() {
   var oy = (H - (maxY - minY) * scale) / 2 - minY * scale;
 
   var rgba = Buffer.alloc(W * H * 4);
-  var order = list.map(function (s, i) { return i; });
-  order.sort(function (a, b) { return list[a].bikes - list[b].bikes; });
+  var order = list.map(function (s, i) {
+    return i;
+  });
+  order.sort(function (a, b) {
+    return list[a].bikes - list[b].bikes;
+  });
 
   order.forEach(function (i) {
     var s = list[i];

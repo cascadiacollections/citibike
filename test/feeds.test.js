@@ -17,7 +17,10 @@ const rejected = support.rejected;
 const BASE = 'https://feeds.test/gbfs/en';
 
 function feed(stations, extra) {
-  return Object.assign({ last_updated: 1761955230, ttl: 60, version: '2.3', data: { stations: stations } }, extra);
+  return Object.assign(
+    { last_updated: 1761955230, ttl: 60, version: '2.3', data: { stations: stations } },
+    extra
+  );
 }
 
 /**
@@ -27,24 +30,49 @@ function feed(stations, extra) {
  */
 function clientFor(bodies, options) {
   const calls = [];
-  const client = new Citibike(Object.assign({
-    restBase: BASE,
-    fetch: (url, init) => {
-      calls.push([url, init]);
-      const name = url.slice(BASE.length + 1);
-      if (!(name in bodies)) return Promise.resolve(new Response('not found', { status: 404 }));
-      const body = bodies[name];
-      return Promise.resolve(new Response(typeof body === 'string' ? body : JSON.stringify(body)));
-    }
-  }, options));
+  const client = new Citibike(
+    Object.assign(
+      {
+        restBase: BASE,
+        fetch: (url, init) => {
+          calls.push([url, init]);
+          const name = url.slice(BASE.length + 1);
+          if (!(name in bodies)) return Promise.resolve(new Response('not found', { status: 404 }));
+          const body = bodies[name];
+          return Promise.resolve(
+            new Response(typeof body === 'string' ? body : JSON.stringify(body))
+          );
+        }
+      },
+      options
+    )
+  );
   client.calls = calls;
   return client;
 }
 
-const FULL_INFO = { station_id: 'full', name: 'Full', short_name: 'F.01', lat: 40.7, lon: -74, capacity: 20, region_id: '71', address: '1 Main St' };
+const FULL_INFO = {
+  station_id: 'full',
+  name: 'Full',
+  short_name: 'F.01',
+  lat: 40.7,
+  lon: -74,
+  capacity: 20,
+  region_id: '71',
+  address: '1 Main St'
+};
 const FULL_STATUS = {
-  station_id: 'full', legacy_id: '10', num_bikes_available: 5, num_ebikes_available: 2, num_docks_available: 15,
-  num_bikes_disabled: 1, num_docks_disabled: 2, is_installed: 1, is_renting: 1, is_returning: 1, last_reported: 100
+  station_id: 'full',
+  legacy_id: '10',
+  num_bikes_available: 5,
+  num_ebikes_available: 2,
+  num_docks_available: 15,
+  num_bikes_disabled: 1,
+  num_docks_disabled: 2,
+  is_installed: 1,
+  is_renting: 1,
+  is_returning: 1,
+  last_reported: 100
 };
 
 describe('sparse station feeds', () => {
@@ -53,41 +81,55 @@ describe('sparse station feeds', () => {
       'station_information.json': feed([{ station_id: 'bare', name: 'Bare', lat: 40.7, lon: -74 }]),
       'station_status.json': feed([{ station_id: 'bare' }])
     });
-    assert.deepEqual(await client.stations(), [{
-      id: 'bare',
-      legacyId: null,
-      name: 'Bare',
-      shortName: null,
-      latitude: 40.7,
-      longitude: -74,
-      capacity: null,
-      regionId: null,
-      bikesAvailable: 0,
-      ebikesAvailable: 0,
-      classicBikesAvailable: 0,
-      docksAvailable: 0,
-      bikesDisabled: 0,
-      docksDisabled: 0,
-      isInstalled: false,
-      isRenting: false,
-      isReturning: false,
-      lastReported: null
-    }]);
+    assert.deepEqual(await client.stations(), [
+      {
+        id: 'bare',
+        legacyId: null,
+        name: 'Bare',
+        shortName: null,
+        latitude: 40.7,
+        longitude: -74,
+        capacity: null,
+        regionId: null,
+        bikesAvailable: 0,
+        ebikesAvailable: 0,
+        classicBikesAvailable: 0,
+        docksAvailable: 0,
+        bikesDisabled: 0,
+        docksDisabled: 0,
+        isInstalled: false,
+        isRenting: false,
+        isReturning: false,
+        lastReported: null
+      }
+    ]);
   });
 
   it('should leave out stations that appear in only one feed', async () => {
     const client = clientFor({
-      'station_information.json': feed([FULL_INFO, { station_id: 'info-only', name: 'Info only', lat: 40.71, lon: -74 }]),
-      'station_status.json': feed([FULL_STATUS, { station_id: 'status-only', num_bikes_available: 3 }])
+      'station_information.json': feed([
+        FULL_INFO,
+        { station_id: 'info-only', name: 'Info only', lat: 40.71, lon: -74 }
+      ]),
+      'station_status.json': feed([
+        FULL_STATUS,
+        { station_id: 'status-only', num_bikes_available: 3 }
+      ])
     });
     const stations = await client.stations();
-    assert.deepEqual(stations.map((s) => s.id), ['full']);
+    assert.deepEqual(
+      stations.map((s) => s.id),
+      ['full']
+    );
     assert.equal(stations[0].legacyId, 10);
     assert.equal(stations[0].classicBikesAvailable, 3);
 
     const legacy = await called((cb) => client.getStations(null, cb));
     assert.equal(legacy.totalStations, 1);
-    assert.deepEqual(legacy.results.map((s) => s.stationId), ['full']);
+    assert.deepEqual(
+      legacy.results.map((s) => s.stationId),
+      ['full']
+    );
     assert.equal(legacy.results[0].stationAddress, '1 Main St');
     assert.deepEqual(legacy.results[0].nearbyStations, []);
   });
@@ -95,14 +137,19 @@ describe('sparse station feeds', () => {
   it('should never report a negative classic bike count', async () => {
     const client = clientFor({
       'station_information.json': feed([FULL_INFO]),
-      'station_status.json': feed([Object.assign({}, FULL_STATUS, { num_bikes_available: 1, num_ebikes_available: 4 })])
+      'station_status.json': feed([
+        Object.assign({}, FULL_STATUS, { num_bikes_available: 1, num_ebikes_available: 4 })
+      ])
     });
     assert.equal((await client.stations())[0].classicBikesAvailable, 0);
   });
 
   it('should only treat an all-digit legacy_id as a legacy id', async () => {
     const client = clientFor({
-      'station_information.json': feed([FULL_INFO, { station_id: 'other', name: 'Other', lat: 40.71, lon: -74 }]),
+      'station_information.json': feed([
+        FULL_INFO,
+        { station_id: 'other', name: 'Other', lat: 40.71, lon: -74 }
+      ]),
       'station_status.json': feed([
         Object.assign({}, FULL_STATUS, { legacy_id: 'abc-1' }),
         { station_id: 'other', legacy_id: 7, is_installed: true, is_renting: true }
@@ -115,7 +162,10 @@ describe('sparse station feeds', () => {
     assert.equal(await client.station('null'), null);
 
     const legacy = await called((cb) => client.getStations({ updateOnly: true }, cb));
-    assert.deepEqual(legacy.results.map((s) => s.id), ['full', 7]);
+    assert.deepEqual(
+      legacy.results.map((s) => s.id),
+      ['full', 7]
+    );
   });
 
   it('should read counts and legacy ids it cannot use as zero and null, without throwing', async () => {
@@ -123,10 +173,16 @@ describe('sparse station feeds', () => {
     const hostile = { toString: 0 };
     const client = clientFor({
       'station_information.json': feed([FULL_INFO]),
-      'station_status.json': feed([Object.assign({}, FULL_STATUS, {
-        legacy_id: hostile, num_bikes_available: hostile, num_ebikes_available: '2',
-        num_docks_available: [hostile], num_bikes_disabled: null, num_docks_disabled: 'many'
-      })])
+      'station_status.json': feed([
+        Object.assign({}, FULL_STATUS, {
+          legacy_id: hostile,
+          num_bikes_available: hostile,
+          num_ebikes_available: '2',
+          num_docks_available: [hostile],
+          num_bikes_disabled: null,
+          num_docks_disabled: 'many'
+        })
+      ])
     });
     const [station] = await client.stations();
     assert.equal(station.legacyId, null);
@@ -136,7 +192,10 @@ describe('sparse station feeds', () => {
     assert.equal(station.docksAvailable, 0);
     assert.equal(station.bikesDisabled, 0);
     assert.equal(station.docksDisabled, 0);
-    assert.deepEqual(await client.nearest({ latitude: 40.7, longitude: -74 }, { available: 'bikes' }), []);
+    assert.deepEqual(
+      await client.nearest({ latitude: 40.7, longitude: -74 }, { available: 'bikes' }),
+      []
+    );
   });
 
   it('should skip stations without coordinates in nearest() and nearbyStations', async () => {
@@ -146,17 +205,30 @@ describe('sparse station feeds', () => {
         { station_id: 'nowhere', name: 'Nowhere' },
         { station_id: 'near', name: 'Near', lat: 40.701, lon: -74 }
       ]),
-      'station_status.json': feed([FULL_STATUS, { station_id: 'nowhere', legacy_id: '11' }, { station_id: 'near', legacy_id: '12' }])
+      'station_status.json': feed([
+        FULL_STATUS,
+        { station_id: 'nowhere', legacy_id: '11' },
+        { station_id: 'near', legacy_id: '12' }
+      ])
     });
     const near = await client.nearest({ latitude: 40.7, longitude: -74 }, { limit: 10 });
-    assert.deepEqual(near.map((s) => s.id), ['full', 'near']);
+    assert.deepEqual(
+      near.map((s) => s.id),
+      ['full', 'near']
+    );
     assert.equal(near[0].distance, 0);
 
     const legacy = await called((cb) => client.getStations(cb));
     assert.equal(legacy.totalStations, 3);
-    assert.deepEqual(legacy.results[0].nearbyStations.map((n) => n.id), [12]);
+    assert.deepEqual(
+      legacy.results[0].nearbyStations.map((n) => n.id),
+      [12]
+    );
     assert.deepEqual(legacy.results[1].nearbyStations, []);
-    assert.deepEqual(legacy.results[2].nearbyStations.map((n) => n.id), [10]);
+    assert.deepEqual(
+      legacy.results[2].nearbyStations.map((n) => n.id),
+      [10]
+    );
   });
 
   it('should report a null station entry to a callback as EPAYLOAD', async () => {
@@ -266,10 +338,13 @@ describe('cache expiry', () => {
 
 describe('requests', () => {
   it('should send the configured headers and a timeout signal', async () => {
-    const client = clientFor({ 'x.json': { ttl: 0, data: {} } }, { headers: { 'User-Agent': 'my-app/1.0' } });
+    const client = clientFor(
+      { 'x.json': { ttl: 0, data: {} } },
+      { headers: { 'User-Agent': 'my-app/1.0' } }
+    );
     await client.feed('x');
     const init = client.calls[0][1];
-    assert.deepEqual(init.headers, { 'Accept': 'application/json', 'User-Agent': 'my-app/1.0' });
+    assert.deepEqual(init.headers, { Accept: 'application/json', 'User-Agent': 'my-app/1.0' });
     assert.ok(init.signal instanceof AbortSignal);
     assert.equal(init.signal.aborted, false);
   });
@@ -309,7 +384,10 @@ describe('requests', () => {
     });
     const error = await rejected(client.feed('x'));
     assert.equal(error.code, 'ENETWORK');
-    assert.equal(error.message, 'Connection closed before response from ' + BASE + '/x.json finished');
+    assert.equal(
+      error.message,
+      'Connection closed before response from ' + BASE + '/x.json finished'
+    );
     assert.equal(error.cause, reason);
   });
 
@@ -351,7 +429,11 @@ describe('CitibikeError', () => {
     assert.equal('cause' in bare, false);
 
     const cause = new Error('why');
-    const full = new Citibike.CitibikeError('EHTTP', 'HTTP 500', { url: 'https://x.test/', status: 500, cause: cause });
+    const full = new Citibike.CitibikeError('EHTTP', 'HTTP 500', {
+      url: 'https://x.test/',
+      status: 500,
+      cause: cause
+    });
     assert.equal(full.url, 'https://x.test/');
     assert.equal(full.status, 500);
     assert.equal(full.cause, cause);
@@ -372,17 +454,29 @@ describe('argument validation', () => {
       { lat: '40', lon: -74 }
     ];
     bad.forEach((point) => {
-      assert.throws(() => Citibike.distance(point, ok), { name: 'TypeError', message: 'a must be { latitude, longitude } with numbers in range' });
-      assert.throws(() => Citibike.distance(ok, point), { name: 'TypeError', message: 'b must be { latitude, longitude } with numbers in range' });
+      assert.throws(() => Citibike.distance(point, ok), {
+        name: 'TypeError',
+        message: 'a must be { latitude, longitude } with numbers in range'
+      });
+      assert.throws(() => Citibike.distance(ok, point), {
+        name: 'TypeError',
+        message: 'b must be { latitude, longitude } with numbers in range'
+      });
     });
-    assert.equal(Citibike.distance({ latitude: 90, longitude: 180 }, { latitude: 90, longitude: -180 }) < 1e-6, true);
+    assert.equal(
+      Citibike.distance({ latitude: 90, longitude: 180 }, { latitude: 90, longitude: -180 }) < 1e-6,
+      true
+    );
   });
 
   it('should name the option nearest() did not like', async () => {
     const client = clientFor({});
     const point = { latitude: 40.7, longitude: -74 };
     const cases = [
-      [[{ latitude: 100, longitude: 0 }], 'point must be { latitude, longitude } with numbers in range'],
+      [
+        [{ latitude: 100, longitude: 0 }],
+        'point must be { latitude, longitude } with numbers in range'
+      ],
       [[point, { limit: 1.5 }], 'options.limit must be a positive integer'],
       [[point, { limit: '3' }], 'options.limit must be a positive integer'],
       [[point, { radius: '100' }], 'options.radius must be a number of meters'],
@@ -402,15 +496,28 @@ describe('argument validation', () => {
       'station_information.json': feed([FULL_INFO]),
       'station_status.json': feed([FULL_STATUS])
     });
-    const near = await client.nearest({ latitude: 40.7, longitude: -74 }, { limit: null, radius: null, available: null });
-    assert.deepEqual(near.map((s) => s.id), ['full']);
+    const near = await client.nearest(
+      { latitude: 40.7, longitude: -74 },
+      { limit: null, radius: null, available: null }
+    );
+    assert.deepEqual(
+      near.map((s) => s.id),
+      ['full']
+    );
   });
 
   it('should only hand out stations that can actually rent or take a bike', async () => {
     const info = ['ok', 'not-installed', 'not-renting', 'not-returning', 'empty'].map((id, i) => {
       return { station_id: id, name: id, lat: 40.7 + i / 1000, lon: -74 };
     });
-    const on = { num_bikes_available: 2, num_ebikes_available: 1, num_docks_available: 3, is_installed: 1, is_renting: 1, is_returning: 1 };
+    const on = {
+      num_bikes_available: 2,
+      num_ebikes_available: 1,
+      num_docks_available: 3,
+      is_installed: 1,
+      is_renting: 1,
+      is_returning: 1
+    };
     const client = clientFor({
       'station_information.json': feed(info),
       'station_status.json': feed([
@@ -418,14 +525,25 @@ describe('argument validation', () => {
         Object.assign({ station_id: 'not-installed' }, on, { is_installed: 0 }),
         Object.assign({ station_id: 'not-renting' }, on, { is_renting: 0 }),
         Object.assign({ station_id: 'not-returning' }, on, { is_returning: 0 }),
-        Object.assign({ station_id: 'empty' }, on, { num_bikes_available: 0, num_ebikes_available: 0, num_docks_available: 0 })
+        Object.assign({ station_id: 'empty' }, on, {
+          num_bikes_available: 0,
+          num_ebikes_available: 0,
+          num_docks_available: 0
+        })
       ])
     });
     const point = { latitude: 40.7, longitude: -74 };
-    const ids = async (available) => (await client.nearest(point, { limit: 10, available: available })).map((s) => s.id);
+    const ids = async (available) =>
+      (await client.nearest(point, { limit: 10, available: available })).map((s) => s.id);
     assert.deepEqual(await ids('bikes'), ['ok', 'not-returning']);
     assert.deepEqual(await ids('ebikes'), ['ok', 'not-returning']);
     assert.deepEqual(await ids('docks'), ['ok', 'not-renting']);
-    assert.deepEqual(await ids(undefined), ['ok', 'not-installed', 'not-renting', 'not-returning', 'empty']);
+    assert.deepEqual(await ids(undefined), [
+      'ok',
+      'not-installed',
+      'not-renting',
+      'not-returning',
+      'empty'
+    ]);
   });
 });

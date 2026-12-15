@@ -32,8 +32,8 @@ var path = require('path');
 var Citibike = require('../lib/citibike');
 
 var OUT = path.join(__dirname, '..', 'site', 'data', 'stations.json');
-var LAT0 = 4060000;   // 40.60000°
-var LON0 = -7410000;  // -74.10000°
+var LAT0 = 4060000; // 40.60000°
+var LON0 = -7410000; // -74.10000°
 var TARGET_BYTES = 150000;
 var MIN_STATIONS = 2000;
 
@@ -73,7 +73,9 @@ function buildRows(all) {
     ]);
   });
 
-  stations.sort(function (a, b) { return cmpId(a[0], b[0]); });
+  stations.sort(function (a, b) {
+    return cmpId(a[0], b[0]);
+  });
   return stations;
 }
 
@@ -103,12 +105,17 @@ function snapshot(options) {
     }
 
     var previous = null;
-    try { previous = JSON.parse(fs.readFileSync(out, 'utf8')); } catch { /* first write */ }
+    try {
+      previous = JSON.parse(fs.readFileSync(out, 'utf8'));
+    } catch {
+      /* first write */
+    }
 
-    var same = previous
-      && previous.lat0 === LAT0
-      && previous.lon0 === LON0
-      && JSON.stringify(previous.stations) === JSON.stringify(stations);
+    var same =
+      previous &&
+      previous.lat0 === LAT0 &&
+      previous.lon0 === LON0 &&
+      JSON.stringify(previous.stations) === JSON.stringify(stations);
 
     if (same) {
       log.log('Snapshot unchanged (' + stations.length + ' stations).');

@@ -16,7 +16,12 @@ const ROUTES = {
   '/gbfs/en/station_information.json': { body: support.fixture('station_information.json') },
   '/gbfs/en/station_status.json': { body: support.fixture('station_status.json') },
   '/gbfs/en/system_information.json': {
-    body: JSON.stringify({ last_updated: 1761955230, ttl: 60, version: '1.1', data: { name: 'Citi Bike', timezone: 'America/New_York' } })
+    body: JSON.stringify({
+      last_updated: 1761955230,
+      ttl: 60,
+      version: '1.1',
+      data: { name: 'Citi Bike', timezone: 'America/New_York' }
+    })
   },
   '/gbfs/en/no_ttl.json': { body: JSON.stringify({ last_updated: 1, ttl: 0, data: { n: 1 } }) },
   '/city/station_information.json': { body: city.information },
@@ -39,7 +44,10 @@ function within(value, min, max) {
 }
 
 function approximately(actual, expected, delta) {
-  assert.ok(Math.abs(actual - expected) <= delta, actual + ' is not within ' + delta + ' of ' + expected);
+  assert.ok(
+    Math.abs(actual - expected) <= delta,
+    actual + ' is not within ' + delta + ' of ' + expected
+  );
 }
 
 describe('promise API', () => {
@@ -110,7 +118,11 @@ describe('promise API', () => {
     });
 
     it('should share one request between concurrent callers', async () => {
-      await Promise.all([citibike.stations(), citibike.stations(), citibike.feed('station_status')]);
+      await Promise.all([
+        citibike.stations(),
+        citibike.stations(),
+        citibike.feed('station_status')
+      ]);
       assert.equal(server.requests.length, 2);
     });
 
@@ -146,7 +158,7 @@ describe('promise API', () => {
       assert.equal(server.requests.length, 2);
     });
 
-    it('should keep each client\'s cache to itself', async () => {
+    it("should keep each client's cache to itself", async () => {
       await citibike.feed('system_information');
       await new Citibike({ restBase: server.base + '/gbfs/en' }).feed('system_information');
       assert.equal(server.requests.length, 2);
@@ -180,19 +192,28 @@ describe('promise API', () => {
 
     it('should return the closest stations, nearest first', async () => {
       const all = await citibike.stations();
-      const expected = all.map((s) => {
-        return { id: s.id, distance: Citibike.distance(point, s) };
-      }).toSorted((a, b) => a.distance - b.distance).slice(0, 5);
+      const expected = all
+        .map((s) => {
+          return { id: s.id, distance: Citibike.distance(point, s) };
+        })
+        .toSorted((a, b) => a.distance - b.distance)
+        .slice(0, 5);
 
       const near = await citibike.nearest(point);
-      assert.deepEqual(near.map((s) => s.id), expected.map((s) => s.id));
+      assert.deepEqual(
+        near.map((s) => s.id),
+        expected.map((s) => s.id)
+      );
       approximately(near[0].distance, expected[0].distance, 1e-6);
       assert.equal(typeof near[0].name, 'string');
       assert.equal(all[0].distance, undefined);
     });
 
     it('should accept { lat, lon } and honour limit', async () => {
-      const near = await citibike.nearest({ lat: point.latitude, lon: point.longitude }, { limit: 12 });
+      const near = await citibike.nearest(
+        { lat: point.latitude, lon: point.longitude },
+        { limit: 12 }
+      );
       assert.equal(near.length, 12);
       assert.ok(near[0].distance <= near[11].distance);
     });
@@ -240,7 +261,10 @@ describe('promise API', () => {
     });
 
     it('should use the configured station feed paths', async () => {
-      const client = new Citibike({ restBase: server.base, stationStatusURL: '/city/station_status.json' });
+      const client = new Citibike({
+        restBase: server.base,
+        stationStatusURL: '/city/station_status.json'
+      });
       assert.equal((await client.feed('station_status')).data.stations.length, 400);
     });
 
@@ -301,7 +325,9 @@ describe('promise API', () => {
     it('should reject with EABORTED when aborted mid-request', async () => {
       const controller = new AbortController();
       const client = new Citibike({ timeout: 2000 });
-      const pending = rejected(client.feed(server.base + '/hang.json', { signal: controller.signal }));
+      const pending = rejected(
+        client.feed(server.base + '/hang.json', { signal: controller.signal })
+      );
       setTimeout(() => controller.abort(), 20);
       assert.equal((await pending).code, 'EABORTED');
     });
@@ -323,7 +349,9 @@ describe('promise API', () => {
         headers: { 'X-Test': '1' },
         fetch: (url, init) => {
           calls.push({ url: url, headers: init.headers });
-          return Promise.resolve(new Response(JSON.stringify({ ttl: 5, data: { hello: 'world' } })));
+          return Promise.resolve(
+            new Response(JSON.stringify({ ttl: 5, data: { hello: 'world' } }))
+          );
         }
       });
       assert.equal((await client.feed('system_alerts')).data.hello, 'world');
@@ -341,7 +369,9 @@ describe('promise API', () => {
       assert.equal(Citibike.distance(a, a), 0);
       approximately(Citibike.distance(a, b), 2800, 5);
       assert.equal(Citibike.distance(a, b), Citibike.distance(b, a));
-      assert.throws(() => { Citibike.distance(a, {}); }, TypeError);
+      assert.throws(() => {
+        Citibike.distance(a, {});
+      }, TypeError);
     });
   });
 });

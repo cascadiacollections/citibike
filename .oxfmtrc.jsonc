@@ -1,0 +1,35 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+
+  // Sources use single quotes and no trailing commas. Oxfmt defaults to
+  // double quotes and trailingComma "all".
+  "singleQuote": true,
+  "trailingComma": "none",
+
+  // No Prettier package.json plugin was in use. Leave the hand-written key
+  // order alone. Oxfmt would otherwise sort keys and keywords.
+  "sortPackageJson": false,
+
+  "overrides": [
+    {
+      // scripts/check-site.js requires this assignment on one line, so a
+      // deploy edit stays a one-line change. The URL is 106 columns.
+      "files": ["site/assets/config.js"],
+      "options": {
+        "printWidth": 120
+      }
+    }
+  ],
+
+  "ignorePatterns": [
+    // Minified third-party three.js. Formatting it would rewrite the bundle.
+    "site/vendor/**",
+    // Compact snapshot written by scripts/snapshot-stations.js. Pretty-printing
+    // it would exceed the 160000 byte ceiling in scripts/check-site.js, and the
+    // next snapshot run would compact it again.
+    "site/data/stations.json",
+    // Lockfiles are owned by their package managers.
+    "package-lock.json",
+    ".devcontainer/devcontainer-lock.json"
+  ]
+}

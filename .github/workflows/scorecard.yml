@@ -8,7 +8,7 @@ on:
   # Branch-Protection analysis only runs against the default branch.
   branch_protection_rule:
   schedule:
-    - cron: "17 6 * * 1"
+    - cron: '17 6 * * 1'
   push:
     branches: [main]
 

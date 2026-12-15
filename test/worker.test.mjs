@@ -16,12 +16,37 @@ const HOST = 'https://citibike-status.example';
 const FEED = {
   last_updated: 1761955230,
   ttl: 60,
-  data: { stations: [
-    { station_id: 'u-20', legacy_id: '20', num_bikes_available: 1, num_ebikes_available: 0, num_docks_available: 3, is_installed: 1, is_renting: 1 },
-    { station_id: 'u-3', legacy_id: '3', num_bikes_available: 4, num_ebikes_available: 2, num_docks_available: 5, is_installed: 0, is_renting: 1 }
-  ] }
+  data: {
+    stations: [
+      {
+        station_id: 'u-20',
+        legacy_id: '20',
+        num_bikes_available: 1,
+        num_ebikes_available: 0,
+        num_docks_available: 3,
+        is_installed: 1,
+        is_renting: 1
+      },
+      {
+        station_id: 'u-3',
+        legacy_id: '3',
+        num_bikes_available: 4,
+        num_ebikes_available: 2,
+        num_docks_available: 5,
+        is_installed: 0,
+        is_renting: 1
+      }
+    ]
+  }
 };
-const COMPACT = { t: 1761955230, ttl: 60, s: [[3, 4, 2, 5, 0], [20, 1, 0, 3, 1]] };
+const COMPACT = {
+  t: 1761955230,
+  ttl: 60,
+  s: [
+    [3, 4, 2, 5, 0],
+    [20, 1, 0, 3, 1]
+  ]
+};
 
 /** The Cache API, as far as the Worker uses it. */
 function memoryCache() {
@@ -45,18 +70,25 @@ function harness(t, upstream) {
   const state = {
     cache: cache,
     calls: calls,
-    upstream: upstream || (() => new Response(JSON.stringify(FEED), { headers: { 'content-type': 'application/json' } })),
+    upstream:
+      upstream ||
+      (() =>
+        new Response(JSON.stringify(FEED), { headers: { 'content-type': 'application/json' } })),
     info: t.mock.method(console, 'log', () => {}),
     errors: t.mock.method(console, 'error', () => {}),
     async request(path, init) {
       const pending = [];
-      const response = await handle(new Request(HOST + path, init), { waitUntil: (p) => pending.push(p) }, {
-        cache: cache,
-        fetch: async (url, options) => {
-          calls.push([url, options]);
-          return state.upstream();
+      const response = await handle(
+        new Request(HOST + path, init),
+        { waitUntil: (p) => pending.push(p) },
+        {
+          cache: cache,
+          fetch: async (url, options) => {
+            calls.push([url, options]);
+            return state.upstream();
+          }
         }
-      });
+      );
       await Promise.all(pending);
       return response;
     },
@@ -88,49 +120,79 @@ describe('compactStatus()', () => {
   });
 
   it('should use the numeric legacy id, or the station id when there is none', () => {
-    const compact = compactStatus({ last_updated: 5, data: { stations: [
-      { station_id: 'zeta' },
-      { station_id: 'x', legacy_id: 100 },
-      { station_id: 'alpha', legacy_id: 'not-a-number' },
-      { station_id: 'y', legacy_id: '9' },
-      { station_id: 'alpha2', legacy_id: '' }
-    ] } });
+    const compact = compactStatus({
+      last_updated: 5,
+      data: {
+        stations: [
+          { station_id: 'zeta' },
+          { station_id: 'x', legacy_id: 100 },
+          { station_id: 'alpha', legacy_id: 'not-a-number' },
+          { station_id: 'y', legacy_id: '9' },
+          { station_id: 'alpha2', legacy_id: '' }
+        ]
+      }
+    });
     // Numbers first, in order; then strings.
-    assert.deepEqual(compact.s.map((row) => row[0]), [9, 100, 'alpha', 'alpha2', 'zeta']);
+    assert.deepEqual(
+      compact.s.map((row) => row[0]),
+      [9, 100, 'alpha', 'alpha2', 'zeta']
+    );
   });
 
   it('should write whole numbers for counts and 0 for missing ones', () => {
-    const compact = compactStatus({ data: { stations: [
-      { station_id: 'a', num_bikes_available: 2.7, num_docks_available: '4' }
-    ] } });
+    const compact = compactStatus({
+      data: { stations: [{ station_id: 'a', num_bikes_available: 2.7, num_docks_available: '4' }] }
+    });
     assert.deepEqual(compact, { t: 0, ttl: 60, s: [['a', 2, 0, 4, 0]] });
   });
 
   it('should mark a station active only when installed and renting', () => {
-    const flags = [[1, 1], [true, true], [1, 0], [0, 1], [undefined, undefined]];
-    const compact = compactStatus({ data: { stations: flags.map((f, i) => {
-      return { station_id: 's', legacy_id: String(i), is_installed: f[0], is_renting: f[1] };
-    }) } });
-    assert.deepEqual(compact.s.map((row) => row[4]), [1, 1, 0, 0, 0]);
+    const flags = [
+      [1, 1],
+      [true, true],
+      [1, 0],
+      [0, 1],
+      [undefined, undefined]
+    ];
+    const compact = compactStatus({
+      data: {
+        stations: flags.map((f, i) => {
+          return { station_id: 's', legacy_id: String(i), is_installed: f[0], is_renting: f[1] };
+        })
+      }
+    });
+    assert.deepEqual(
+      compact.s.map((row) => row[4]),
+      [1, 1, 0, 0, 0]
+    );
   });
 
   it('should skip empty entries and entries without an id, and keep the last duplicate', () => {
-    const compact = compactStatus({ data: { stations: [
-      null,
-      { num_bikes_available: 9 },
-      { station_id: '' },
-      { station_id: 'dup', num_bikes_available: 1 },
-      { station_id: 'dup', num_bikes_available: 2 },
-      { station_id: 'one', legacy_id: '7', num_bikes_available: 1 },
-      { station_id: 'two', legacy_id: 7, num_bikes_available: 3 }
-    ] } });
-    assert.deepEqual(compact.s, [[7, 3, 0, 0, 0], ['dup', 2, 0, 0, 0]]);
+    const compact = compactStatus({
+      data: {
+        stations: [
+          null,
+          { num_bikes_available: 9 },
+          { station_id: '' },
+          { station_id: 'dup', num_bikes_available: 1 },
+          { station_id: 'dup', num_bikes_available: 2 },
+          { station_id: 'one', legacy_id: '7', num_bikes_available: 1 },
+          { station_id: 'two', legacy_id: 7, num_bikes_available: 3 }
+        ]
+      }
+    });
+    assert.deepEqual(compact.s, [
+      [7, 3, 0, 0, 0],
+      ['dup', 2, 0, 0, 0]
+    ]);
   });
 
   it('should throw for anything that is not a station_status feed', () => {
-    [null, undefined, 'feed', {}, { data: null }, { data: {} }, { data: { stations: {} } }].forEach((feed) => {
-      assert.throws(() => compactStatus(feed), { message: 'Unexpected station_status payload' });
-    });
+    [null, undefined, 'feed', {}, { data: null }, { data: {} }, { data: { stations: {} } }].forEach(
+      (feed) => {
+        assert.throws(() => compactStatus(feed), { message: 'Unexpected station_status payload' });
+      }
+    );
   });
 });
 
@@ -167,7 +229,12 @@ describe('handle()', () => {
     });
 
     it('should answer 404 for any other path without touching upstream', async () => {
-      for (const path of ['/anything-else', '/station_status/', '/station_status.json', '/gbfs/en/station_status.json']) {
+      for (const path of [
+        '/anything-else',
+        '/station_status/',
+        '/station_status.json',
+        '/gbfs/en/station_status.json'
+      ]) {
         const response = await app.request(path);
         assert.equal(response.status, 404, path);
         assert.equal(response.headers.get('cache-control'), 'no-store');
@@ -179,8 +246,13 @@ describe('handle()', () => {
     });
 
     it('should never reflect the request Origin', async () => {
-      const response = await app.request('/station_status', { headers: { Origin: 'https://evil.example' } });
-      assert.equal(response.headers.get('access-control-allow-origin'), 'https://cascadiacollections.github.io');
+      const response = await app.request('/station_status', {
+        headers: { Origin: 'https://evil.example' }
+      });
+      assert.equal(
+        response.headers.get('access-control-allow-origin'),
+        'https://cascadiacollections.github.io'
+      );
     });
   });
 
@@ -194,10 +266,17 @@ describe('handle()', () => {
       assert.deepEqual(await response.json(), COMPACT);
 
       assert.equal(UPSTREAM, 'https://gbfs.lyft.com/gbfs/1.1/bkn/en/station_status.json');
-      assert.deepEqual(app.calls, [[UPSTREAM, {
-        headers: { Accept: 'application/json', 'User-Agent': 'citibike-status-worker' }
-      }]]);
-      assert.deepEqual(app.logged(app.info), [{ message: 'station_status', cache: 'miss', stations: 2, t: 1761955230 }]);
+      assert.deepEqual(app.calls, [
+        [
+          UPSTREAM,
+          {
+            headers: { Accept: 'application/json', 'User-Agent': 'citibike-status-worker' }
+          }
+        ]
+      ]);
+      assert.deepEqual(app.logged(app.info), [
+        { message: 'station_status', cache: 'miss', stations: 2, t: 1761955230 }
+      ]);
       assert.equal(app.errors.mock.callCount(), 0);
     });
 
@@ -225,7 +304,9 @@ describe('handle()', () => {
   describe('cache hit', () => {
     it('should replay the stored response without another upstream request', async () => {
       await app.request('/station_status');
-      app.upstream = () => { throw new Error('upstream must not be called on a hit'); };
+      app.upstream = () => {
+        throw new Error('upstream must not be called on a hit');
+      };
 
       for (const path of ['/station_status', '/', '/station_status?cachebust=1']) {
         const response = await app.request(path);
@@ -255,12 +336,19 @@ describe('handle()', () => {
     it('should keep separate caches per host', async () => {
       await app.request('/station_status');
       const pending = [];
-      await handle(new Request('https://other.example/station_status'), { waitUntil: (p) => pending.push(p) }, {
-        cache: app.cache,
-        fetch: async () => new Response(JSON.stringify(FEED))
-      });
+      await handle(
+        new Request('https://other.example/station_status'),
+        { waitUntil: (p) => pending.push(p) },
+        {
+          cache: app.cache,
+          fetch: async () => new Response(JSON.stringify(FEED))
+        }
+      );
       await Promise.all(pending);
-      assert.deepEqual(Array.from(app.cache.store.keys()), [HOST + '/station_status', 'https://other.example/station_status']);
+      assert.deepEqual(Array.from(app.cache.store.keys()), [
+        HOST + '/station_status',
+        'https://other.example/station_status'
+      ]);
     });
   });
 
@@ -274,15 +362,19 @@ describe('handle()', () => {
 
   describe('upstream failures', () => {
     it('should answer 502 when the upstream request throws', async () => {
-      app.upstream = () => { throw new Error('connect ECONNREFUSED'); };
+      app.upstream = () => {
+        throw new Error('connect ECONNREFUSED');
+      };
       const response = await app.request('/station_status');
       await assertFailure(response, 'upstream unavailable');
       assert.equal(app.calls.length, 1);
-      assert.deepEqual(app.logged(app.errors), [{
-        message: 'upstream failed',
-        host: 'gbfs.lyft.com',
-        error: 'Error: connect ECONNREFUSED'
-      }]);
+      assert.deepEqual(app.logged(app.errors), [
+        {
+          message: 'upstream failed',
+          host: 'gbfs.lyft.com',
+          error: 'Error: connect ECONNREFUSED'
+        }
+      ]);
       await assertNotCached();
     });
 
@@ -290,41 +382,56 @@ describe('handle()', () => {
       const cause = new Error('connect ECONNREFUSED 2600:9000:27c2::1:443');
       const err = new TypeError('Network connection lost.');
       err.cause = cause;
-      app.upstream = () => { throw err; };
+      app.upstream = () => {
+        throw err;
+      };
       const response = await app.request('/station_status');
       await assertFailure(response, 'upstream unavailable');
       assert.equal(app.calls.length, 1);
       assert.equal(app.calls[0][0], UPSTREAM);
-      assert.deepEqual(app.logged(app.errors), [{
-        message: 'upstream failed',
-        host: 'gbfs.lyft.com',
-        error: 'TypeError: Network connection lost. | Error: connect ECONNREFUSED 2600:9000:27c2::1:443'
-      }]);
+      assert.deepEqual(app.logged(app.errors), [
+        {
+          message: 'upstream failed',
+          host: 'gbfs.lyft.com',
+          error:
+            'TypeError: Network connection lost. | Error: connect ECONNREFUSED 2600:9000:27c2::1:443'
+        }
+      ]);
     });
 
     it('should log whatever was thrown, even if it is not an Error', async () => {
-      app.upstream = () => { throw 'offline'; };
+      app.upstream = () => {
+        throw 'offline';
+      };
       await assertFailure(await app.request('/station_status'), 'upstream unavailable');
-      assert.deepEqual(app.logged(app.errors), [{
-        message: 'upstream failed',
-        host: 'gbfs.lyft.com',
-        error: 'offline'
-      }]);
+      assert.deepEqual(app.logged(app.errors), [
+        {
+          message: 'upstream failed',
+          host: 'gbfs.lyft.com',
+          error: 'offline'
+        }
+      ]);
 
       app.errors.mock.resetCalls();
-      app.upstream = () => { throw { message: 'reset' }; };
+      app.upstream = () => {
+        throw { message: 'reset' };
+      };
       await assertFailure(await app.request('/station_status'), 'upstream unavailable');
-      assert.deepEqual(app.logged(app.errors), [{
-        message: 'upstream failed',
-        host: 'gbfs.lyft.com',
-        error: 'Error: [object Object]'
-      }]);
+      assert.deepEqual(app.logged(app.errors), [
+        {
+          message: 'upstream failed',
+          host: 'gbfs.lyft.com',
+          error: 'Error: [object Object]'
+        }
+      ]);
     });
 
     it('should stop walking a cause cycle and a long chain', async () => {
       const loop = new Error('loop');
       loop.cause = loop;
-      app.upstream = () => { throw loop; };
+      app.upstream = () => {
+        throw loop;
+      };
       await assertFailure(await app.request('/station_status'), 'upstream unavailable');
       assert.equal(app.logged(app.errors)[0].error, 'Error: loop');
 
@@ -334,7 +441,9 @@ describe('handle()', () => {
       deep = Object.assign(new Error('a'), { cause: deep });
       deep = Object.assign(new Error('top'), { cause: deep });
       app.errors.mock.resetCalls();
-      app.upstream = () => { throw deep; };
+      app.upstream = () => {
+        throw deep;
+      };
       await assertFailure(await app.request('/station_status'), 'upstream unavailable');
       assert.equal(app.logged(app.errors)[0].error, 'Error: top | Error: a | Error: b | Error: c');
     });
@@ -343,7 +452,10 @@ describe('handle()', () => {
       let cancelled = 0;
       const upstream = new Response('service unavailable', { status: 503 });
       const cancel = upstream.body.cancel.bind(upstream.body);
-      upstream.body.cancel = () => { cancelled++; return cancel(); };
+      upstream.body.cancel = () => {
+        cancelled++;
+        return cancel();
+      };
       app.upstream = () => upstream;
 
       await assertFailure(await app.request('/station_status'), 'upstream HTTP 503');
@@ -356,7 +468,15 @@ describe('handle()', () => {
       app.upstream = () => new Response(null, { status: 500 });
       await assertFailure(await app.request('/station_status'), 'upstream HTTP 500');
 
-      app.upstream = () => ({ ok: false, status: 429, body: { cancel: () => { throw new Error('locked'); } } });
+      app.upstream = () => ({
+        ok: false,
+        status: 429,
+        body: {
+          cancel: () => {
+            throw new Error('locked');
+          }
+        }
+      });
       await assertFailure(await app.request('/station_status'), 'upstream HTTP 429');
 
       app.upstream = () => ({ ok: false, status: 404, body: {} });
@@ -371,21 +491,38 @@ describe('handle()', () => {
         ok: true,
         status: 200,
         headers: new Headers({ 'content-length': declared }),
-        body: { cancel: () => { cancelled++; } },
-        text: async () => { read++; return '{}'; }
+        body: {
+          cancel: () => {
+            cancelled++;
+          }
+        },
+        text: async () => {
+          read++;
+          return '{}';
+        }
       });
       await assertFailure(await app.request('/station_status'), 'upstream payload too large');
       assert.equal(cancelled, 1);
       assert.equal(read, 0);
-      assert.deepEqual(app.logged(app.errors), [{ message: 'upstream too large', bytes: 5 * 1024 * 1024 + 1 }]);
+      assert.deepEqual(app.logged(app.errors), [
+        { message: 'upstream too large', bytes: 5 * 1024 * 1024 + 1 }
+      ]);
 
-      app.upstream = () => ({ ok: true, status: 200, headers: new Headers({ 'content-length': declared }), body: null });
+      app.upstream = () => ({
+        ok: true,
+        status: 200,
+        headers: new Headers({ 'content-length': declared }),
+        body: null
+      });
       await assertFailure(await app.request('/station_status'), 'upstream payload too large');
       await assertNotCached();
     });
 
     it('should accept a body declared at exactly 5 MB', async () => {
-      app.upstream = () => new Response(JSON.stringify(FEED), { headers: { 'content-length': String(5 * 1024 * 1024) } });
+      app.upstream = () =>
+        new Response(JSON.stringify(FEED), {
+          headers: { 'content-length': String(5 * 1024 * 1024) }
+        });
       assert.equal((await app.request('/station_status')).status, 200);
     });
 
@@ -396,19 +533,41 @@ describe('handle()', () => {
     });
 
     it('should answer 502 when the body cannot be read', async () => {
-      app.upstream = () => ({ ok: true, status: 200, headers: new Headers(), text: async () => { throw new Error('terminated'); } });
+      app.upstream = () => ({
+        ok: true,
+        status: 200,
+        headers: new Headers(),
+        text: async () => {
+          throw new Error('terminated');
+        }
+      });
       await assertFailure(await app.request('/station_status'), 'upstream read failed');
-      assert.deepEqual(app.logged(app.errors), [{ message: 'upstream read failed', error: 'terminated' }]);
+      assert.deepEqual(app.logged(app.errors), [
+        { message: 'upstream read failed', error: 'terminated' }
+      ]);
 
-      app.upstream = () => ({ ok: true, status: 200, headers: new Headers(), text: async () => { throw 'reset'; } });
+      app.upstream = () => ({
+        ok: true,
+        status: 200,
+        headers: new Headers(),
+        text: async () => {
+          throw 'reset';
+        }
+      });
       await assertFailure(await app.request('/station_status'), 'upstream read failed');
-      assert.deepEqual(app.logged(app.errors)[1], { message: 'upstream read failed', error: 'reset' });
+      assert.deepEqual(app.logged(app.errors)[1], {
+        message: 'upstream read failed',
+        error: 'reset'
+      });
       await assertNotCached();
     });
 
     it('should answer 502 for a body that is not JSON', async () => {
       app.upstream = () => new Response('<html>maintenance</html>');
-      await assertFailure(await app.request('/station_status'), 'unexpected station_status payload');
+      await assertFailure(
+        await app.request('/station_status'),
+        'unexpected station_status payload'
+      );
       const logged = app.logged(app.errors);
       assert.equal(logged.length, 1);
       assert.equal(logged[0].message, 'upstream parse failed');
@@ -418,8 +577,13 @@ describe('handle()', () => {
 
     it('should answer 502 for JSON that is not a station_status feed', async () => {
       app.upstream = () => new Response(JSON.stringify({ data: { bikes: [] } }));
-      await assertFailure(await app.request('/station_status'), 'unexpected station_status payload');
-      assert.deepEqual(app.logged(app.errors), [{ message: 'upstream parse failed', error: 'Unexpected station_status payload' }]);
+      await assertFailure(
+        await app.request('/station_status'),
+        'unexpected station_status payload'
+      );
+      assert.deepEqual(app.logged(app.errors), [
+        { message: 'upstream parse failed', error: 'Unexpected station_status payload' }
+      ]);
       await assertNotCached();
     });
 
@@ -434,10 +598,16 @@ describe('handle()', () => {
 describe('the Worker entry point', () => {
   it('should serve from caches.default and the global fetch', async (t) => {
     const cache = memoryCache();
-    const fetched = t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify(FEED)));
+    const fetched = t.mock.method(
+      globalThis,
+      'fetch',
+      async () => new Response(JSON.stringify(FEED))
+    );
     t.mock.method(console, 'log', () => {});
     globalThis.caches = { default: cache };
-    t.after(() => { delete globalThis.caches; });
+    t.after(() => {
+      delete globalThis.caches;
+    });
 
     const pending = [];
     const ctx = { waitUntil: (p) => pending.push(p) };
@@ -476,9 +646,13 @@ describe('the Worker entry point', () => {
     });
 
     const pending = [];
-    const response = await worker.fetch(new Request(HOST + '/station_status'), {}, {
-      waitUntil: (p) => pending.push(p)
-    });
+    const response = await worker.fetch(
+      new Request(HOST + '/station_status'),
+      {},
+      {
+        waitUntil: (p) => pending.push(p)
+      }
+    );
     await Promise.all(pending);
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), COMPACT);

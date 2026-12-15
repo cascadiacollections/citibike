@@ -112,7 +112,10 @@ export async function handle(request, ctx, deps) {
   const url = new URL(request.url);
 
   if (method === 'OPTIONS') {
-    return new Response(null, { status: 204, headers: corsHeaders({ 'Cache-Control': 'public, max-age=86400' }) });
+    return new Response(null, {
+      status: 204,
+      headers: corsHeaders({ 'Cache-Control': 'public, max-age=86400' })
+    });
   }
 
   if (method !== 'GET' && method !== 'HEAD') {
@@ -128,7 +131,9 @@ export async function handle(request, ctx, deps) {
   const hit = await cache.match(key);
   if (hit) {
     log('info', { message: 'station_status', cache: 'hit' });
-    return method === 'HEAD' ? new Response(null, { status: hit.status, headers: hit.headers }) : withCors(hit);
+    return method === 'HEAD'
+      ? new Response(null, { status: hit.status, headers: hit.headers })
+      : withCors(hit);
   }
 
   let upstream;
@@ -137,13 +142,21 @@ export async function handle(request, ctx, deps) {
       headers: { Accept: 'application/json', 'User-Agent': 'citibike-status-worker' }
     });
   } catch (err) {
-    log('error', { message: 'upstream failed', host: new URL(UPSTREAM).hostname, error: errorText(err) });
+    log('error', {
+      message: 'upstream failed',
+      host: new URL(UPSTREAM).hostname,
+      error: errorText(err)
+    });
     return jsonResponse({ ok: false, error: 'upstream unavailable' }, 502, 'no-store');
   }
 
   if (!upstream.ok) {
     if (upstream.body && upstream.body.cancel) {
-      try { upstream.body.cancel(); } catch { /* ignore */ }
+      try {
+        upstream.body.cancel();
+      } catch {
+        /* ignore */
+      }
     }
     log('error', { message: 'upstream status', status: upstream.status });
     return jsonResponse({ ok: false, error: 'upstream HTTP ' + upstream.status }, 502, 'no-store');
@@ -160,7 +173,10 @@ export async function handle(request, ctx, deps) {
   try {
     text = await upstream.text();
   } catch (err) {
-    log('error', { message: 'upstream read failed', error: err instanceof Error ? err.message : String(err) });
+    log('error', {
+      message: 'upstream read failed',
+      error: err instanceof Error ? err.message : String(err)
+    });
     return jsonResponse({ ok: false, error: 'upstream read failed' }, 502, 'no-store');
   }
   if (text.length > MAX_BODY) {
@@ -171,12 +187,20 @@ export async function handle(request, ctx, deps) {
   try {
     compact = compactStatus(JSON.parse(text));
   } catch (err) {
-    log('error', { message: 'upstream parse failed', error: err instanceof Error ? err.message : String(err) });
+    log('error', {
+      message: 'upstream parse failed',
+      error: err instanceof Error ? err.message : String(err)
+    });
     return jsonResponse({ ok: false, error: 'unexpected station_status payload' }, 502, 'no-store');
   }
 
   const response = jsonResponse(compact, 200, 'public, max-age=' + TTL);
-  log('info', { message: 'station_status', cache: 'miss', stations: compact.s.length, t: compact.t });
+  log('info', {
+    message: 'station_status',
+    cache: 'miss',
+    stations: compact.s.length,
+    t: compact.t
+  });
   ctx.waitUntil(cache.put(key, response.clone()));
   if (method === 'HEAD') return new Response(null, { status: 200, headers: response.headers });
   return response;

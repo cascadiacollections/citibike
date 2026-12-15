@@ -22,14 +22,14 @@ name: GBFS feed validation
 
 on:
   schedule:
-    - cron: "23 16 * * 3"
+    - cron: '23 16 * * 3'
   workflow_dispatch:
     inputs:
       version:
-        description: "GBFS version. Empty or 1.1 checks the 1.1 discovery file. 2.3 checks https://gbfs.citibikenyc.com/gbfs/2.3/gbfs.json once instead."
+        description: 'GBFS version. Empty or 1.1 checks the 1.1 discovery file. 2.3 checks https://gbfs.citibikenyc.com/gbfs/2.3/gbfs.json once instead.'
         required: false
         type: string
-        default: "1.1"
+        default: '1.1'
 
 permissions:
   contents: read
