@@ -30,14 +30,18 @@ var mode = 'loading';
 var liveUnix = 0;
 var heroOnScreen = true;
 var sceneReady = false;
-var reduced = function () { return motionQuery.matches; };
+var reduced = function () {
+  return motionQuery.matches;
+};
 
 bindCopy();
 // Let the first paint happen, then fetch the snapshot once the hero is on
 // screen. A visit that lands further down the page (index.html#example) costs
 // neither the station data nor three.js until the reader scrolls up to the map.
 requestAnimationFrame(function () {
-  requestAnimationFrame(function () { whenHeroVisible(loadSnapshot); });
+  requestAnimationFrame(function () {
+    whenHeroVisible(loadSnapshot);
+  });
 });
 
 function whenHeroVisible(run) {
@@ -76,23 +80,31 @@ function linksBelowHero() {
 function announce(text) {
   if (!copyLive) return;
   copyLive.textContent = text;
-  setTimeout(function () { copyLive.textContent = ''; }, 2500);
+  setTimeout(function () {
+    copyLive.textContent = '';
+  }, 2500);
 }
 
 function bindCopy() {
   if (!copyBtn) return;
   copyBtn.addEventListener('click', function () {
     noteInteraction();
-    writeClipboard(INSTALL).then(function () {
-      copyState.textContent = 'Copied';
-      announce('Copied');
-      setTimeout(function () { copyState.textContent = 'Copy'; }, 2000);
-      return;
-    }).catch(function () {
-      copyState.textContent = 'Copy the command above';
-      announce('Copy failed. Select the command and copy it by hand.');
-      setTimeout(function () { copyState.textContent = 'Copy'; }, 2500);
-    });
+    writeClipboard(INSTALL)
+      .then(function () {
+        copyState.textContent = 'Copied';
+        announce('Copied');
+        setTimeout(function () {
+          copyState.textContent = 'Copy';
+        }, 2000);
+        return;
+      })
+      .catch(function () {
+        copyState.textContent = 'Copy the command above';
+        announce('Copy failed. Select the command and copy it by hand.');
+        setTimeout(function () {
+          copyState.textContent = 'Copy';
+        }, 2500);
+      });
   });
 }
 
@@ -144,10 +156,15 @@ function renderFreshness() {
     return;
   }
   var taken = stamp(new Date(snapshotIso));
-  if (mode === 'saver') freshness.textContent = 'snapshot from ' + taken + ' · live updates off (data saver)';
-  else if (mode === 'down') freshness.textContent = 'snapshot from ' + taken + ' · live feed unavailable';
-  else if (mode === 'stale') freshness.textContent = 'live data from ' + stamp(new Date(liveUnix * 1000)) + ' · refresh failed';
-  else if (mode === 'live') freshness.textContent = 'live · feed updated ' + stamp(new Date(liveUnix * 1000));
+  if (mode === 'saver')
+    freshness.textContent = 'snapshot from ' + taken + ' · live updates off (data saver)';
+  else if (mode === 'down')
+    freshness.textContent = 'snapshot from ' + taken + ' · live feed unavailable';
+  else if (mode === 'stale')
+    freshness.textContent =
+      'live data from ' + stamp(new Date(liveUnix * 1000)) + ' · refresh failed';
+  else if (mode === 'live')
+    freshness.textContent = 'live · feed updated ' + stamp(new Date(liveUnix * 1000));
   else freshness.textContent = 'snapshot from ' + taken;
 }
 
@@ -169,7 +186,10 @@ function saveDataOn() {
 
 function loadSnapshot() {
   fetch('data/stations.json', { headers: { Accept: 'application/json' } })
-    .then(function (res) { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
+    .then(function (res) {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.json();
+    })
     .then(function (payload) {
       list = decodeStations(payload);
       snapshotIso = payload.generatedAt;
@@ -232,7 +252,10 @@ function buildScene(three) {
   var n = list.length;
   var xs = new Float64Array(n);
   var zs = new Float64Array(n);
-  var minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  var minX = Infinity,
+    maxX = -Infinity,
+    minZ = Infinity,
+    maxZ = -Infinity;
   for (var i = 0; i < n; i++) {
     var p = project(list[i].lat, list[i].lon);
     xs[i] = p[0];
@@ -262,7 +285,12 @@ function buildScene(three) {
 
   var renderer;
   try {
-    renderer = new WebGLRenderer({ canvas: canvas, antialias: false, alpha: false, powerPreference: 'low-power' });
+    renderer = new WebGLRenderer({
+      canvas: canvas,
+      antialias: false,
+      alpha: false,
+      powerPreference: 'low-power'
+    });
   } catch {
     markStatic();
     return;
@@ -290,10 +318,14 @@ function buildScene(three) {
   controls.update();
 
   canvas.removeEventListener('wheel', controls._onMouseWheel);
-  canvas.addEventListener('wheel', function (event) {
-    if (!event.ctrlKey && !event.metaKey) return;
-    controls._onMouseWheel(event);
-  }, { passive: false });
+  canvas.addEventListener(
+    'wheel',
+    function (event) {
+      if (!event.ctrlKey && !event.metaKey) return;
+      controls._onMouseWheel(event);
+    },
+    { passive: false }
+  );
   canvas.style.touchAction = 'pan-y';
   canvas.style.cursor = 'grab';
 
@@ -399,7 +431,11 @@ function buildScene(three) {
   function spawn(index, delta) {
     if (reduced() || !delta) return;
     var slot = null;
-    for (var i = 0; i < slots.length; i++) if (!slots[i].on) { slot = slots[i]; break; }
+    for (var i = 0; i < slots.length; i++)
+      if (!slots[i].on) {
+        slot = slots[i];
+        break;
+      }
     if (!slot) return;
     slot.on = true;
     slot.age = 0;
@@ -487,7 +523,14 @@ function buildScene(three) {
     title.textContent = station.name;
     var detail = document.createElement('span');
     var prefix = station.active ? '' : 'Not in service · ';
-    detail.textContent = prefix + station.bikes + ' bikes · ' + station.ebikes + ' e-bikes · ' + station.docks + ' docks';
+    detail.textContent =
+      prefix +
+      station.bikes +
+      ' bikes · ' +
+      station.ebikes +
+      ' e-bikes · ' +
+      station.docks +
+      ' docks';
     tip.append(title, detail);
     var bounds = hero.getBoundingClientRect();
     var left = clientX - bounds.left + 14;
@@ -553,7 +596,11 @@ function buildScene(three) {
     if (down && Math.hypot(event.clientX - downX, event.clientY - downY) > 6) dragged = true;
     if (event.pointerType !== 'mouse' || dragged) return;
     var rect = canvas.getBoundingClientRect();
-    var inside = event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom;
+    var inside =
+      event.clientX >= rect.left &&
+      event.clientX <= rect.right &&
+      event.clientY >= rect.top &&
+      event.clientY <= rect.bottom;
     if (!inside) {
       if (!pinned) hideTip();
       return;
@@ -584,7 +631,9 @@ function buildScene(three) {
   });
 
   function dolly(factor) {
-    var tx = controls.target.x, ty = controls.target.y, tz = controls.target.z;
+    var tx = controls.target.x,
+      ty = controls.target.y,
+      tz = controls.target.z;
     var x = camera.position.x - tx;
     var y = camera.position.y - ty;
     var z = camera.position.z - tz;
@@ -627,12 +676,15 @@ function buildScene(three) {
     fallback.alt = fallbackAlt;
   });
 
-  var observer = new IntersectionObserver(function (entries) {
-    heroOnScreen = entries[0].isIntersecting;
-    setRunning(shouldRender());
-    if (heroOnScreen) resumePoll();
-    else clearTimeout(pollTimer);
-  }, { threshold: 0.08 });
+  var observer = new IntersectionObserver(
+    function (entries) {
+      heroOnScreen = entries[0].isIntersecting;
+      setRunning(shouldRender());
+      if (heroOnScreen) resumePoll();
+      else clearTimeout(pollTimer);
+    },
+    { threshold: 0.08 }
+  );
   observer.observe(hero);
 
   document.addEventListener('visibilitychange', function () {
@@ -690,7 +742,10 @@ function buildScene(three) {
   zoomBox.hidden = false;
   canvas.removeAttribute('aria-hidden');
   canvas.setAttribute('role', 'img');
-  canvas.setAttribute('aria-label', 'Map of every Citi Bike station in New York City. Bar height is bikes available, color shifts toward amber as more of them are e-bikes. Drag to rotate, pinch or ctrl-scroll to zoom.');
+  canvas.setAttribute(
+    'aria-label',
+    'Map of every Citi Bike station in New York City. Bar height is bikes available, color shifts toward amber as more of them are e-bikes. Drag to rotate, pinch or ctrl-scroll to zoom.'
+  );
   fallback.alt = '';
   setRunning(shouldRender());
   renderer.render(scene, camera);
@@ -713,7 +768,7 @@ function nearestFoot(xs, zs, span) {
     var best = Infinity;
     for (var dx = -1; dx <= 1; dx++) {
       for (var dz = -1; dz <= 1; dz++) {
-        let bucket = grid.get((gx + dx) + ',' + (gz + dz));
+        let bucket = grid.get(gx + dx + ',' + (gz + dz));
         if (!bucket) continue;
         for (var b = 0; b < bucket.length; b++) {
           var j = bucket[b];
@@ -725,7 +780,9 @@ function nearestFoot(xs, zs, span) {
     }
     if (best < Infinity) dists.push(best);
   }
-  var ordered = dists.toSorted(function (p, q) { return p - q; });
+  var ordered = dists.toSorted(function (p, q) {
+    return p - q;
+  });
   var typical = ordered.length ? ordered[Math.floor(ordered.length * 0.2)] : span / 80;
   return Math.max(span / 420, Math.min(typical * 0.42, span / 90));
 }
@@ -738,7 +795,13 @@ var inflight = false;
 var sawLive = false;
 
 function canPoll() {
-  return !!STATUS_WORKER_URL && !saveDataOn() && !document.hidden && heroOnScreen && (Date.now() - lastInteraction < IDLE_MS);
+  return (
+    !!STATUS_WORKER_URL &&
+    !saveDataOn() &&
+    !document.hidden &&
+    heroOnScreen &&
+    Date.now() - lastInteraction < IDLE_MS
+  );
 }
 
 function arm(ms) {
@@ -805,7 +868,9 @@ function tick() {
       renderFreshness();
       arm(jitter(Math.min(MAX_BACKOFF_MS, POLL_MS * Math.pow(2, pollFailures))));
     })
-    .then(function () { inflight = false; });
+    .then(function () {
+      inflight = false;
+    });
 }
 
 function applyStatsOnly(rows) {

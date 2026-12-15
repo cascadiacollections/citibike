@@ -31,12 +31,16 @@ function fail(message) {
 
 var pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 var declared = pkg.types;
-if (typeof declared !== 'string' ||
-    path.resolve(root, declared) !== path.resolve(root, 'lib', 'citibike.d.ts')) {
+if (
+  typeof declared !== 'string' ||
+  path.resolve(root, declared) !== path.resolve(root, 'lib', 'citibike.d.ts')
+) {
   fail('package.json "types" must point at lib/citibike.d.ts');
 }
-if (!fs.existsSync(path.join(root, 'lib', 'citibike.d.ts')) ||
-    !fs.existsSync(path.join(root, 'lib', 'citibike.js'))) {
+if (
+  !fs.existsSync(path.join(root, 'lib', 'citibike.d.ts')) ||
+  !fs.existsSync(path.join(root, 'lib', 'citibike.js'))
+) {
   fail('Missing lib/citibike.d.ts or lib/citibike.js. Run npm run build first.');
 }
 if (!fs.existsSync(tscJs)) {
@@ -53,9 +57,12 @@ try {
   var args = [
     '--strict',
     '--noEmit',
-    '--module', 'nodenext',
-    '--moduleResolution', 'nodenext',
-    '-p', 'test/types'
+    '--module',
+    'nodenext',
+    '--moduleResolution',
+    'nodenext',
+    '-p',
+    'test/types'
   ];
   console.log('> tsc ' + args.join(' '));
   var result = spawnSync(process.execPath, [tscJs].concat(args), {

@@ -30,7 +30,9 @@ function parseBlocks(src) {
   var re = /\/\*\*([\s\S]*?)\*\/[ \t]*\n([^\n]*)/g;
   var m;
   while ((m = re.exec(src))) {
-    var lines = m[1].split('\n').map(function (l) { return l.replace(/^\s*\* ?/, ''); });
+    var lines = m[1].split('\n').map(function (l) {
+      return l.replace(/^\s*\* ?/, '');
+    });
     var description = [];
     var tags = [];
     var current = null;
@@ -45,7 +47,9 @@ function parseBlocks(src) {
         description.push(line);
       }
     });
-    tags.forEach(function (t) { t.text = t.text.replace(/\s+$/, ''); });
+    tags.forEach(function (t) {
+      t.text = t.text.replace(/\s+$/, '');
+    });
     blocks.push({
       description: description.join('\n').trim(),
       tags: tags,
@@ -56,11 +60,15 @@ function parseBlocks(src) {
 }
 
 function has(block, tag) {
-  return block.tags.some(function (t) { return t.tag === tag; });
+  return block.tags.some(function (t) {
+    return t.tag === tag;
+  });
 }
 
 function all(block, tag) {
-  return block.tags.filter(function (t) { return t.tag === tag; });
+  return block.tags.filter(function (t) {
+    return t.tag === tag;
+  });
 }
 
 // "{Type} [name=default] text" or "{Type} name - text"
@@ -84,7 +92,10 @@ function parseNamed(text) {
     name: name,
     optional: optional,
     def: def,
-    text: m[3].replace(/^-\s*/, '').replace(/\s*\n\s*/g, ' ').trim()
+    text: m[3]
+      .replace(/^-\s*/, '')
+      .replace(/\s*\n\s*/g, ' ')
+      .trim()
   };
 }
 
@@ -96,7 +107,11 @@ function parseTyped(text) {
 // -------------------------------------------------------------- rendering
 
 function esc(s) {
-  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
 }
 
 // Inline markup: `code` and {@link Name} / {@link Class#method}.
@@ -110,61 +125,117 @@ function inline(s) {
 }
 
 function paragraphs(text) {
-  return text.split(/\n\s*\n/).filter(Boolean).map(function (p) {
-    return '<p>' + inline(p.replace(/\s*\n\s*/g, ' ')) + '</p>';
-  }).join('\n');
+  return text
+    .split(/\n\s*\n/)
+    .filter(Boolean)
+    .map(function (p) {
+      return '<p>' + inline(p.replace(/\s*\n\s*/g, ' ')) + '</p>';
+    })
+    .join('\n');
 }
 
 function typeCell(type) {
   var known = {};
-  parsed.typedefs.forEach(function (t) { known[t.name] = true; });
+  parsed.typedefs.forEach(function (t) {
+    known[t.name] = true;
+  });
   var base = type.replace(/\[\]$/, '');
   var html = esc(type);
-  if (known[base]) html = '<a href="#' + base + '">' + esc(base) + '</a>' + esc(type.slice(base.length));
+  if (known[base])
+    html = '<a href="#' + base + '">' + esc(base) + '</a>' + esc(type.slice(base.length));
   return '<span class="type">' + html + '</span>';
 }
 
 function paramTable(rows, kind) {
-  var showDefault = rows.some(function (r) { return r.def !== null; });
-  var head = '<tr><th>Name</th><th>Type</th>' + (showDefault ? '<th>Default</th>' : '') + '<th>Description</th></tr>';
-  var body = rows.map(function (r) {
-    var name = '<code>' + esc(r.name) + '</code>' + (r.optional ? '' : ' <span class="type">(required)</span>');
-    if (kind === 'property' && !r.optional) name = '<code>' + esc(r.name) + '</code>';
-    return '<tr><td>' + name + '</td><td>' + typeCell(r.type) + '</td>' +
-      (showDefault ? '<td>' + (r.def !== null ? '<code>' + esc(r.def) + '</code>' : '') + '</td>' : '') +
-      '<td>' + inline(r.text) + '</td></tr>';
-  }).join('\n');
-  return '<div class="table-wrap"><table>\n<thead>' + head + '</thead>\n<tbody>\n' + body + '\n</tbody></table></div>';
+  var showDefault = rows.some(function (r) {
+    return r.def !== null;
+  });
+  var head =
+    '<tr><th>Name</th><th>Type</th>' +
+    (showDefault ? '<th>Default</th>' : '') +
+    '<th>Description</th></tr>';
+  var body = rows
+    .map(function (r) {
+      var name =
+        '<code>' +
+        esc(r.name) +
+        '</code>' +
+        (r.optional ? '' : ' <span class="type">(required)</span>');
+      if (kind === 'property' && !r.optional) name = '<code>' + esc(r.name) + '</code>';
+      return (
+        '<tr><td>' +
+        name +
+        '</td><td>' +
+        typeCell(r.type) +
+        '</td>' +
+        (showDefault
+          ? '<td>' + (r.def !== null ? '<code>' + esc(r.def) + '</code>' : '') + '</td>'
+          : '') +
+        '<td>' +
+        inline(r.text) +
+        '</td></tr>'
+      );
+    })
+    .join('\n');
+  return (
+    '<div class="table-wrap"><table>\n<thead>' +
+    head +
+    '</thead>\n<tbody>\n' +
+    body +
+    '\n</tbody></table></div>'
+  );
 }
 
 function examples(block) {
-  return all(block, 'example').map(function (e) {
-    return '<pre><code>' + esc(e.text) + '</code></pre>';
-  }).join('\n');
+  return all(block, 'example')
+    .map(function (e) {
+      return '<pre><code>' + esc(e.text) + '</code></pre>';
+    })
+    .join('\n');
 }
 
 function signature(name, params) {
-  var parts = params.map(function (p) { return p.optional ? '[' + p.name + ']' : p.name; });
+  var parts = params.map(function (p) {
+    return p.optional ? '[' + p.name + ']' : p.name;
+  });
   return name + '(' + parts.join(', ') + ')';
 }
 
 function renderMethod(m) {
-  var sigParams = m.params.filter(function (p) { return p.name.indexOf('.') === -1; });
+  var sigParams = m.params.filter(function (p) {
+    return p.name.indexOf('.') === -1;
+  });
   var out = '<div class="entry" id="' + m.name + '">\n';
   out += '<h3>' + esc(signature('citibike.' + m.name, sigParams));
   if (m.deprecated !== null) out += ' <span class="badge warn">discontinued</span>';
-  out += ' <a class="anchor" href="#' + m.name + '" aria-label="Link to ' + m.name + '">#</a></h3>\n';
+  out +=
+    ' <a class="anchor" href="#' + m.name + '" aria-label="Link to ' + m.name + '">#</a></h3>\n';
   out += paragraphs(m.description) + '\n';
-  if (m.deprecated !== null && m.deprecated) out += '<p><strong>Discontinued.</strong> ' + inline(m.deprecated) + '</p>\n';
-  if (m.params.length) out += '<p class="h4">Parameters</p>\n' + paramTable(m.params, 'param') + '\n';
-  if (m.returns) out += '<p class="h4">Returns</p>\n<p>' + typeCell(m.returns.type) + ' ' + inline(m.returns.text) + '</p>\n';
+  if (m.deprecated !== null && m.deprecated)
+    out += '<p><strong>Discontinued.</strong> ' + inline(m.deprecated) + '</p>\n';
+  if (m.params.length)
+    out += '<p class="h4">Parameters</p>\n' + paramTable(m.params, 'param') + '\n';
+  if (m.returns)
+    out +=
+      '<p class="h4">Returns</p>\n<p>' +
+      typeCell(m.returns.type) +
+      ' ' +
+      inline(m.returns.text) +
+      '</p>\n';
   if (m.examples) out += '<p class="h4">Example</p>\n' + m.examples + '\n';
   return out + '</div>';
 }
 
 function renderTypedef(t) {
   var out = '<div class="entry" id="' + t.name + '">\n';
-  out += '<h3>' + esc(t.name) + ' <a class="anchor" href="#' + t.name + '" aria-label="Link to ' + t.name + '">#</a></h3>\n';
+  out +=
+    '<h3>' +
+    esc(t.name) +
+    ' <a class="anchor" href="#' +
+    t.name +
+    '" aria-label="Link to ' +
+    t.name +
+    '">#</a></h3>\n';
   out += paragraphs(t.description) + '\n';
   out += paramTable(t.properties, 'property') + '\n';
   return out + '</div>';
@@ -182,13 +253,17 @@ parseBlocks(source).forEach(function (b) {
     parsed.typedefs.push({
       name: td[1],
       description: b.description,
-      properties: all(b, 'property').map(function (p) { return parseNamed(p.text); })
+      properties: all(b, 'property').map(function (p) {
+        return parseNamed(p.text);
+      })
     });
   } else if (has(b, 'class')) {
     parsed.cls = {
       name: all(b, 'class')[0].text.trim(),
       description: b.description,
-      params: all(b, 'param').map(function (p) { return parseNamed(p.text); }),
+      params: all(b, 'param').map(function (p) {
+        return parseNamed(p.text);
+      }),
       examples: examples(b)
     };
   } else if (has(b, 'method')) {
@@ -197,7 +272,9 @@ parseBlocks(source).forEach(function (b) {
     parsed.methods.push({
       name: all(b, 'method')[0].text.trim(),
       description: b.description,
-      params: all(b, 'param').map(function (p) { return parseNamed(p.text); }),
+      params: all(b, 'param').map(function (p) {
+        return parseNamed(p.text);
+      }),
       returns: ret ? parseTyped(ret.text) : null,
       deprecated: dep ? dep.text : null,
       examples: examples(b)
@@ -210,12 +287,22 @@ if (!parsed.cls) throw new Error('No @class block found in src/citibike.ts');
 // src/citibike.ts that is missing here (or the other way round) fails the build.
 var promiseOrder = ['stations', 'station', 'nearest', 'feed', 'clearCache'];
 var callbackOrder = ['getStations', 'get', 'getBranches', 'getHelmets'];
-var typeOrder = ['Options', 'RequestOptions', 'Station', 'NearbyStation', 'CitibikeError',
-  'StationsResult', 'LegacyStation', 'ErrorResult'];
+var typeOrder = [
+  'Options',
+  'RequestOptions',
+  'Station',
+  'NearbyStation',
+  'CitibikeError',
+  'StationsResult',
+  'LegacyStation',
+  'ErrorResult'
+];
 
 function pick(kind, list, names) {
   return names.map(function (n) {
-    var found = list.find(function (x) { return x.name === n; });
+    var found = list.find(function (x) {
+      return x.name === n;
+    });
     if (!found) throw new Error('Missing JSDoc ' + kind + ' ' + n);
     return found;
   });
@@ -223,7 +310,8 @@ function pick(kind, list, names) {
 
 function undocumented(kind, list, names) {
   list.forEach(function (x) {
-    if (names.indexOf(x.name) === -1) throw new Error('JSDoc ' + kind + ' ' + x.name + ' is not listed in scripts/build-docs.js');
+    if (names.indexOf(x.name) === -1)
+      throw new Error('JSDoc ' + kind + ' ' + x.name + ' is not listed in scripts/build-docs.js');
   });
 }
 
@@ -234,17 +322,30 @@ undocumented('@method', parsed.methods, promiseOrder.concat(callbackOrder));
 undocumented('@typedef', parsed.typedefs, typeOrder);
 
 function tocMethods(list) {
-  return '<ul>' + list.map(function (m) {
-    return '<li><a href="#' + m.name + '"><code>' + m.name + '()</code></a></li>';
-  }).join('') + '</ul>';
+  return (
+    '<ul>' +
+    list
+      .map(function (m) {
+        return '<li><a href="#' + m.name + '"><code>' + m.name + '()</code></a></li>';
+      })
+      .join('') +
+    '</ul>'
+  );
 }
 
-var toc = '<h2>Client</h2><ul><li><a href="#Citibike">new Citibike()</a></li></ul>' +
-  '<h2>Promise methods</h2>' + tocMethods(promiseMethods) +
-  '<h2>Callback methods (2.x)</h2>' + tocMethods(callbackMethods) +
-  '<h2>Types</h2><ul>' + typedefs.map(function (t) {
-    return '<li><a href="#' + t.name + '"><code>' + t.name + '</code></a></li>';
-  }).join('') + '</ul>';
+var toc =
+  '<h2>Client</h2><ul><li><a href="#Citibike">new Citibike()</a></li></ul>' +
+  '<h2>Promise methods</h2>' +
+  tocMethods(promiseMethods) +
+  '<h2>Callback methods (2.x)</h2>' +
+  tocMethods(callbackMethods) +
+  '<h2>Types</h2><ul>' +
+  typedefs
+    .map(function (t) {
+      return '<li><a href="#' + t.name + '"><code>' + t.name + '</code></a></li>';
+    })
+    .join('') +
+  '</ul>';
 
 var html = [
   '<!DOCTYPE html>',
@@ -253,7 +354,9 @@ var html = [
   '  <meta charset="UTF-8" />',
   '  <meta name="viewport" content="width=device-width, initial-scale=1.0" />',
   '  <title>API reference · citibike</title>',
-  '  <meta name="description" content="API reference for citibike ' + esc(pkg.version) + ': the client constructor and its options, the promise methods, the 2.x-compatible callback methods, and the shape of every result." />',
+  '  <meta name="description" content="API reference for citibike ' +
+    esc(pkg.version) +
+    ': the client constructor and its options, the promise methods, the 2.x-compatible callback methods, and the shape of every result." />',
   '  <link rel="canonical" href="https://cascadiacollections.github.io/citibike/api/" />',
   '  <meta name="color-scheme" content="light dark" />',
   '  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />',
@@ -276,7 +379,9 @@ var html = [
   '    <nav class="toc" aria-label="On this page">' + toc + '</nav>',
   '    <main id="main">',
   '      <h1>API reference</h1>',
-  '      <p class="intro">citibike ' + esc(pkg.version) + '. Generated from the JSDoc comments in <a href="https://github.com/cascadiacollections/citibike/blob/main/src/citibike.ts"><code>src/citibike.ts</code></a>.</p>',
+  '      <p class="intro">citibike ' +
+    esc(pkg.version) +
+    '. Generated from the JSDoc comments in <a href="https://github.com/cascadiacollections/citibike/blob/main/src/citibike.ts"><code>src/citibike.ts</code></a>.</p>',
   '      <p>The promise methods are the 3.x API. They resolve with plain objects and reject with a <a href="#CitibikeError"><code>CitibikeError</code></a> whose <code>code</code> says what went wrong.</p>',
   '      <p>The callback methods keep the 2.x signatures and result shapes, so code written for 2.x keeps working. Each one calls back with a single object. When something goes wrong that object is an <a href="#ErrorResult"><code>ErrorResult</code></a> with <code>ok: false</code>, so check <code>data.ok</code> first. The only things that throw are a missing callback and a null URL passed to <code>get()</code>.</p>',
   '      <section>',
@@ -306,7 +411,7 @@ var html = [
   '    </main>',
   '  </div>',
   '  <footer class="site-footer"><div class="wrap">',
-  '    <p>MIT licensed. citibike is an independent project and isn\'t affiliated with Citi Bike, Lyft or Citi.</p>',
+  "    <p>MIT licensed. citibike is an independent project and isn't affiliated with Citi Bike, Lyft or Citi.</p>",
   '    <p><a href="../">Home</a> · <a href="https://github.com/cascadiacollections/citibike">GitHub</a> · <a href="https://www.npmjs.com/package/citibike">npm</a></p>',
   '  </div></footer>',
   '</body>',
@@ -316,4 +421,10 @@ var html = [
 
 fs.mkdirSync(outDir, { recursive: true });
 fs.writeFileSync(path.join(outDir, 'index.html'), html);
-console.log('Wrote site/api/index.html (' + (promiseMethods.length + callbackMethods.length) + ' methods, ' + typedefs.length + ' types)');
+console.log(
+  'Wrote site/api/index.html (' +
+    (promiseMethods.length + callbackMethods.length) +
+    ' methods, ' +
+    typedefs.length +
+    ' types)'
+);

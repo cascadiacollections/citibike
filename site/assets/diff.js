@@ -16,7 +16,9 @@ export function bikeDeltas(previous, rows) {
       docks: row[3] | 0
     });
   }
-  out.sort(function (a, b) { return Math.abs(b.delta) - Math.abs(a.delta); });
+  out.sort(function (a, b) {
+    return Math.abs(b.delta) - Math.abs(a.delta);
+  });
   return out;
 }
 

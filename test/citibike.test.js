@@ -36,19 +36,27 @@ beforeEach(() => {
 
 describe('Citibike.get()', () => {
   it('should throw error if callback is not typeof function', () => {
-    assert.throws(() => {
-      citibike.get(null, null, 'string');
-    }, { name: 'Error', message: 'ERROR: Invalid callback function.' });
+    assert.throws(
+      () => {
+        citibike.get(null, null, 'string');
+      },
+      { name: 'Error', message: 'ERROR: Invalid callback function.' }
+    );
   });
 
   it('should throw error if an invalid url is passed', () => {
-    assert.throws(() => {
-      citibike.get(null, null, () => {});
-    }, { name: 'Error', message: 'ERROR: Invalid URL called.' });
+    assert.throws(
+      () => {
+        citibike.get(null, null, () => {});
+      },
+      { name: 'Error', message: 'ERROR: Invalid URL called.' }
+    );
   });
 
   it('should successfully complete a request to an absolute url', async () => {
-    const data = await called((cb) => citibike.get(server.base + '/gbfs/en/station_status.json', null, cb));
+    const data = await called((cb) =>
+      citibike.get(server.base + '/gbfs/en/station_status.json', null, cb)
+    );
     assert.ok(data);
     assert.ok(data.data.stations.length > 0);
   });
@@ -143,12 +151,18 @@ describe('Citibike.getStations()', () => {
   });
 
   it('should throw if callback is not a function', () => {
-    assert.throws(() => {
-      citibike.getStations(null, 'nope');
-    }, { name: 'Error', message: 'ERROR: Invalid callback function.' });
-    assert.throws(() => {
-      citibike.getStations();
-    }, { name: 'Error', message: 'ERROR: Invalid callback function.' });
+    assert.throws(
+      () => {
+        citibike.getStations(null, 'nope');
+      },
+      { name: 'Error', message: 'ERROR: Invalid callback function.' }
+    );
+    assert.throws(
+      () => {
+        citibike.getStations();
+      },
+      { name: 'Error', message: 'ERROR: Invalid callback function.' }
+    );
     assert.deepEqual(server.requests, []);
   });
 
@@ -171,9 +185,11 @@ describe('Citibike.getStations()', () => {
   describe('Citibike.' + method + '()', () => {
     it('should call back asynchronously with ok: false and no request', async () => {
       let sync = true;
-      const pending = called((cb) => citibike[method](null, (data) => {
-        cb({ data: data, sync: sync });
-      }));
+      const pending = called((cb) =>
+        citibike[method](null, (data) => {
+          cb({ data: data, sync: sync });
+        })
+      );
       sync = false;
       const result = await pending;
       assert.equal(result.sync, false);
@@ -184,9 +200,12 @@ describe('Citibike.getStations()', () => {
     });
 
     it('should throw if callback is not a function', () => {
-      assert.throws(() => {
-        citibike[method](null, 'nope');
-      }, { name: 'Error', message: 'ERROR: Invalid callback function.' });
+      assert.throws(
+        () => {
+          citibike[method](null, 'nope');
+        },
+        { name: 'Error', message: 'ERROR: Invalid callback function.' }
+      );
     });
   });
 });

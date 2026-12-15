@@ -13,7 +13,7 @@ name: Refresh station snapshot
 
 on:
   schedule:
-    - cron: "17 12 * * *"
+    - cron: '17 12 * * *'
   workflow_dispatch:
 
 permissions:

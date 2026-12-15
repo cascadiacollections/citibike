@@ -1,159 +1,225 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>citibike: Citi Bike station data for Node.js</title>
-  <meta name="description" content="A small Node.js client for Citi Bike's public GBFS feeds. Live bike, e-bike and dock counts for every station in New York City, with no runtime dependencies." />
-  <link rel="canonical" href="https://cascadiacollections.github.io/citibike/" />
-  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
-  <meta name="color-scheme" content="light dark" />
-  <meta name="theme-color" content="#f7f9fc" media="(prefers-color-scheme: light)" />
-  <meta name="theme-color" content="#070b12" media="(prefers-color-scheme: dark)" />
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>citibike: Citi Bike station data for Node.js</title>
+    <meta
+      name="description"
+      content="A small Node.js client for Citi Bike's public GBFS feeds. Live bike, e-bike and dock counts for every station in New York City, with no runtime dependencies."
+    />
+    <link rel="canonical" href="https://cascadiacollections.github.io/citibike/" />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f7f9fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#070b12" media="(prefers-color-scheme: dark)" />
 
-  <meta property="og:site_name" content="citibike" />
-  <meta property="og:locale" content="en_US" />
-  <meta property="og:title" content="citibike: Citi Bike station data for Node.js" />
-  <meta property="og:description" content="Live bike, e-bike and dock counts for every Citi Bike station, from Citi Bike's public GBFS feeds. No runtime dependencies." />
-  <meta property="og:type" content="website" />
-  <meta property="og:url" content="https://cascadiacollections.github.io/citibike/" />
-  <meta property="og:image" content="https://cascadiacollections.github.io/citibike/og-image.png" />
-  <meta property="og:image:width" content="1200" />
-  <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="citibike: Citi Bike station data for Node.js" />
-  <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="citibike: Citi Bike station data for Node.js" />
-  <meta name="twitter:description" content="Live bike, e-bike and dock counts for every Citi Bike station. No runtime dependencies." />
-  <meta name="twitter:image" content="https://cascadiacollections.github.io/citibike/og-image.png" />
+    <meta property="og:site_name" content="citibike" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:title" content="citibike: Citi Bike station data for Node.js" />
+    <meta
+      property="og:description"
+      content="Live bike, e-bike and dock counts for every Citi Bike station, from Citi Bike's public GBFS feeds. No runtime dependencies."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://cascadiacollections.github.io/citibike/" />
+    <meta
+      property="og:image"
+      content="https://cascadiacollections.github.io/citibike/og-image.png"
+    />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="citibike: Citi Bike station data for Node.js" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="citibike: Citi Bike station data for Node.js" />
+    <meta
+      name="twitter:description"
+      content="Live bike, e-bike and dock counts for every Citi Bike station. No runtime dependencies."
+    />
+    <meta
+      name="twitter:image"
+      content="https://cascadiacollections.github.io/citibike/og-image.png"
+    />
 
-  <link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png" />
-  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
-  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
-  <link rel="stylesheet" href="assets/site.css" />
-  <!-- hero.js and the four small modules it imports, fetched together instead
+    <link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+    <link rel="stylesheet" href="assets/site.css" />
+    <!-- hero.js and the four small modules it imports, fetched together instead
        of one round trip apart. The station data and three.js are deliberately
        not preloaded: hero.js asks for them after first paint. -->
-  <link rel="modulepreload" href="assets/hero.js" />
-  <link rel="modulepreload" href="assets/config.js" />
-  <link rel="modulepreload" href="assets/project.js" />
-  <link rel="modulepreload" href="assets/stations.js" />
-  <link rel="modulepreload" href="assets/diff.js" />
+    <link rel="modulepreload" href="assets/hero.js" />
+    <link rel="modulepreload" href="assets/config.js" />
+    <link rel="modulepreload" href="assets/project.js" />
+    <link rel="modulepreload" href="assets/stations.js" />
+    <link rel="modulepreload" href="assets/diff.js" />
 
-  <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "SoftwareSourceCode",
-    "name": "citibike",
-    "description": "Node.js client for Citi Bike's public GBFS feeds.",
-    "programmingLanguage": "JavaScript",
-    "runtimePlatform": "Node.js 22+",
-    "license": "https://opensource.org/licenses/MIT",
-    "codeRepository": "https://github.com/cascadiacollections/citibike",
-    "url": "https://cascadiacollections.github.io/citibike/"
-  }
-  </script>
-</head>
-<body>
-  <a class="skip" href="#main">Skip to content</a>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareSourceCode",
+        "name": "citibike",
+        "description": "Node.js client for Citi Bike's public GBFS feeds.",
+        "programmingLanguage": "JavaScript",
+        "runtimePlatform": "Node.js 22+",
+        "license": "https://opensource.org/licenses/MIT",
+        "codeRepository": "https://github.com/cascadiacollections/citibike",
+        "url": "https://cascadiacollections.github.io/citibike/"
+      }
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
 
-  <header class="site-header">
-    <div class="wrap nav">
-      <a class="brand" href="./"><img src="assets/favicon.svg" alt="" width="26" height="26" />citibike</a>
-      <nav aria-label="Primary">
-        <ul>
-          <li><a href="#install">Install</a></li>
-          <li><a href="#example">Example</a></li>
-          <li><a href="api/">API reference</a></li>
-          <li><a href="https://github.com/cascadiacollections/citibike">GitHub</a></li>
-        </ul>
-      </nav>
-    </div>
-  </header>
+    <header class="site-header">
+      <div class="wrap nav">
+        <a class="brand" href="./"
+          ><img src="assets/favicon.svg" alt="" width="26" height="26" />citibike</a
+        >
+        <nav aria-label="Primary">
+          <ul>
+            <li><a href="#install">Install</a></li>
+            <li><a href="#example">Example</a></li>
+            <li><a href="api/">API reference</a></li>
+            <li><a href="https://github.com/cascadiacollections/citibike">GitHub</a></li>
+          </ul>
+        </nav>
+      </div>
+    </header>
 
-  <main id="main">
-    <section class="hero-scene" aria-label="Map of Citi Bike stations across New York City">
-      <picture>
-        <source srcset="hero-fallback.webp" type="image/webp" />
-        <img id="hero-fallback" class="hero-fallback" src="hero-fallback.png" alt="Map of Citi Bike stations across Manhattan, Brooklyn, Queens, the Bronx and Jersey City" width="840" height="1140" decoding="async" fetchpriority="high" />
-      </picture>
-      <canvas id="city" aria-hidden="true"></canvas>
-      <div class="hero-scrim"></div>
-      <div class="hero-copy wrap">
-        <p class="eyebrow">Node.js client for Citi Bike</p>
-        <h1>Every station in New York.<br /><span class="grad">One call away.</span></h1>
-        <p class="lede">Bike, e-bike and dock counts for the whole system, from Node, with nothing else to install.</p>
-        <div class="cta" id="install">
-          <button type="button" class="btn primary copy-btn" id="copy-install" aria-label="Copy the command npm install citibike">
-            <span class="cmd">npm install citibike</span>
-            <span class="copy-state" id="copy-state">Copy</span>
-          </button>
-          <span class="visually-hidden" id="copy-live" role="status"></span>
-          <a class="btn" href="https://github.com/cascadiacollections/citibike">GitHub</a>
-          <a class="btn" href="api/">API docs</a>
+    <main id="main">
+      <section class="hero-scene" aria-label="Map of Citi Bike stations across New York City">
+        <picture>
+          <source srcset="hero-fallback.webp" type="image/webp" />
+          <img
+            id="hero-fallback"
+            class="hero-fallback"
+            src="hero-fallback.png"
+            alt="Map of Citi Bike stations across Manhattan, Brooklyn, Queens, the Bronx and Jersey City"
+            width="840"
+            height="1140"
+            decoding="async"
+            fetchpriority="high"
+          />
+        </picture>
+        <canvas id="city" aria-hidden="true"></canvas>
+        <div class="hero-scrim"></div>
+        <div class="hero-copy wrap">
+          <p class="eyebrow">Node.js client for Citi Bike</p>
+          <h1>Every station in New York.<br /><span class="grad">One call away.</span></h1>
+          <p class="lede">
+            Bike, e-bike and dock counts for the whole system, from Node, with nothing else to
+            install.
+          </p>
+          <div class="cta" id="install">
+            <button
+              type="button"
+              class="btn primary copy-btn"
+              id="copy-install"
+              aria-label="Copy the command npm install citibike"
+            >
+              <span class="cmd">npm install citibike</span>
+              <span class="copy-state" id="copy-state">Copy</span>
+            </button>
+            <span class="visually-hidden" id="copy-live" role="status"></span>
+            <a class="btn" href="https://github.com/cascadiacollections/citibike">GitHub</a>
+            <a class="btn" href="api/">API docs</a>
+          </div>
+          <p class="note" id="npm-note" hidden>
+            The npm registry still serves 2.x, which talks to an API Citi Bike shut down. Until 3.x
+            is published, install from GitHub:
+            <code>npm install github:cascadiacollections/citibike</code>
+          </p>
+          <dl class="stats">
+            <div>
+              <dt>Stations</dt>
+              <dd id="stat-stations">…</dd>
+            </div>
+            <div>
+              <dt>Bikes</dt>
+              <dd id="stat-bikes">…</dd>
+            </div>
+            <div>
+              <dt>E-bikes</dt>
+              <dd id="stat-ebikes" title="Included in the bike count">…</dd>
+            </div>
+          </dl>
+          <p class="freshness" id="freshness">Loading station snapshot…</p>
+          <p class="ticker" id="ticker" role="status" aria-live="polite"></p>
         </div>
-        <p class="note" id="npm-note" hidden>The npm registry still serves 2.x, which talks to an API Citi Bike shut down. Until 3.x is published, install from GitHub: <code>npm install github:cascadiacollections/citibike</code></p>
-        <dl class="stats">
-          <div><dt>Stations</dt><dd id="stat-stations">…</dd></div>
-          <div><dt>Bikes</dt><dd id="stat-bikes">…</dd></div>
-          <div><dt>E-bikes</dt><dd id="stat-ebikes" title="Included in the bike count">…</dd></div>
-        </dl>
-        <p class="freshness" id="freshness">Loading station snapshot…</p>
-        <p class="ticker" id="ticker" role="status" aria-live="polite"></p>
-      </div>
-      <div class="zoom" id="zoom" hidden>
-        <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
-        <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
-      </div>
-      <div class="station-tip" id="station-tip" hidden></div>
-    </section>
+        <div class="zoom" id="zoom" hidden>
+          <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+          <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
+        </div>
+        <div class="station-tip" id="station-tip" hidden></div>
+      </section>
 
-    <section>
-      <div class="wrap">
-        <h2>Why this library</h2>
-        <p class="sub"><code>stations()</code> is the product. The rest keeps that one call predictable.</p>
-        <div class="grid">
-          <div class="tile">
-            <h3>Joined for you</h3>
-            <p>GBFS splits a station's name from its status. One call returns both, matched by id.</p>
-          </div>
-          <div class="tile">
-            <h3>Nothing else to install</h3>
-            <p>No runtime dependencies. It uses Node's built-in <code>fetch</code>, and TypeScript types are included.</p>
-          </div>
-          <div class="tile">
-            <h3>Errors you can handle</h3>
-            <p>Timeouts, bad status codes, bad JSON and a socket that dies mid-body all reject with an error that has a <code>code</code>.</p>
-          </div>
-          <div class="tile">
-            <h3>Cheap to refresh</h3>
-            <p>Feeds are cached for as long as Citi Bike says they stay current, so calling in a loop doesn't hammer the feed.</p>
-          </div>
-          <div class="tile">
-            <h3>Nearest station built in</h3>
-            <p><code>nearest()</code> sorts stations by distance from a point, and can keep only those with a bike, an e-bike or a free dock.</p>
-          </div>
-          <div class="tile">
-            <h3>2.x code keeps working</h3>
-            <p><code>getStations()</code> still calls back with <code>ok</code>, <code>results</code>, numeric ids and <code>nearbyStations</code>, as it did in 2.x.</p>
+      <section>
+        <div class="wrap">
+          <h2>Why this library</h2>
+          <p class="sub">
+            <code>stations()</code> is the product. The rest keeps that one call predictable.
+          </p>
+          <div class="grid">
+            <div class="tile">
+              <h3>Joined for you</h3>
+              <p>
+                GBFS splits a station's name from its status. One call returns both, matched by id.
+              </p>
+            </div>
+            <div class="tile">
+              <h3>Nothing else to install</h3>
+              <p>
+                No runtime dependencies. It uses Node's built-in <code>fetch</code>, and TypeScript
+                types are included.
+              </p>
+            </div>
+            <div class="tile">
+              <h3>Errors you can handle</h3>
+              <p>
+                Timeouts, bad status codes, bad JSON and a socket that dies mid-body all reject with
+                an error that has a <code>code</code>.
+              </p>
+            </div>
+            <div class="tile">
+              <h3>Cheap to refresh</h3>
+              <p>
+                Feeds are cached for as long as Citi Bike says they stay current, so calling in a
+                loop doesn't hammer the feed.
+              </p>
+            </div>
+            <div class="tile">
+              <h3>Nearest station built in</h3>
+              <p>
+                <code>nearest()</code> sorts stations by distance from a point, and can keep only
+                those with a bike, an e-bike or a free dock.
+              </p>
+            </div>
+            <div class="tile">
+              <h3>2.x code keeps working</h3>
+              <p>
+                <code>getStations()</code> still calls back with <code>ok</code>,
+                <code>results</code>, numeric ids and <code>nearbyStations</code>, as it did in 2.x.
+              </p>
+            </div>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <section class="alt" id="example">
-      <div class="wrap">
-        <h2>Three lines</h2>
-        <p class="sub">How many stations are renting right now.</p>
-        <div class="two">
-          <div>
-            <p class="label">example.js</p>
-<pre><code>const citibike = new (require('citibike'))();
+      <section class="alt" id="example">
+        <div class="wrap">
+          <h2>Three lines</h2>
+          <p class="sub">How many stations are renting right now.</p>
+          <div class="two">
+            <div>
+              <p class="label">example.js</p>
+              <pre><code>const citibike = new (require('citibike'))();
 const stations = await citibike.stations();
 console.log(stations.filter((s) =&gt; s.isRenting).length + ' stations renting');</code></pre>
-          </div>
-          <div>
-            <p class="label">One station in <code>stations</code></p>
-<pre><code>{
+            </div>
+            <div>
+              <p class="label">One station in <code>stations</code></p>
+              <pre><code>{
   "name": "W 52 St &amp; 11 Ave",
   "bikesAvailable": 12,
   "ebikesAvailable": 3,
@@ -162,76 +228,127 @@ console.log(stations.filter((s) =&gt; s.isRenting).length + ' stations renting')
   "longitude": -73.99393,
   "isRenting": true
 }</code></pre>
+            </div>
           </div>
+          <p class="sub" style="margin-top: 20px">
+            Every field is in the <a href="api/#Station">API reference</a>. Coming from 2.x? The
+            <a href="api/#callback-methods">callback methods</a> are unchanged.
+          </p>
         </div>
-        <p class="sub" style="margin-top:20px">Every field is in the <a href="api/#Station">API reference</a>. Coming from 2.x? The <a href="api/#callback-methods">callback methods</a> are unchanged.</p>
-      </div>
-    </section>
+      </section>
 
-    <section id="live-data">
-      <div class="wrap">
-        <h2>The library reads the live feeds</h2>
-        <p class="sub">The map above is a cached snapshot, refreshed daily, so this page doesn't hammer Citi Bike. Install the client and you read the same public feeds the apps use. No key, no scrape.</p>
-        <div class="grid">
-          <div class="tile">
-            <h3>About 2,500 stations</h3>
-            <p>Manhattan, Brooklyn, Queens, the Bronx and Jersey City, in one response.</p>
+      <section id="live-data">
+        <div class="wrap">
+          <h2>The library reads the live feeds</h2>
+          <p class="sub">
+            The map above is a cached snapshot, refreshed daily, so this page doesn't hammer Citi
+            Bike. Install the client and you read the same public feeds the apps use. No key, no
+            scrape.
+          </p>
+          <div class="grid">
+            <div class="tile">
+              <h3>About 2,500 stations</h3>
+              <p>Manhattan, Brooklyn, Queens, the Bronx and Jersey City, in one response.</p>
+            </div>
+            <div class="tile">
+              <h3>Updated about every minute</h3>
+              <p>
+                The status feed publishes a 60 second <code>ttl</code>.
+                <code>lastReported</code> tells you how fresh a station's reading is.
+              </p>
+            </div>
+            <div class="tile">
+              <h3>The GBFS standard</h3>
+              <p>Citi Bike publishes <a href="https://gbfs.org/">GBFS</a>. Lyft runs the feeds.</p>
+            </div>
           </div>
-          <div class="tile">
-            <h3>Updated about every minute</h3>
-            <p>The status feed publishes a 60 second <code>ttl</code>. <code>lastReported</code> tells you how fresh a station's reading is.</p>
-          </div>
-          <div class="tile">
-            <h3>The GBFS standard</h3>
-            <p>Citi Bike publishes <a href="https://gbfs.org/">GBFS</a>. Lyft runs the feeds.</p>
-          </div>
+          <p class="sub" style="margin-top: 20px">
+            The two feeds are
+            <a href="https://gbfs.citibikenyc.com/gbfs/en/station_information.json"
+              ><code>station_information</code></a
+            >
+            and
+            <a href="https://gbfs.citibikenyc.com/gbfs/en/station_status.json"
+              ><code>station_status</code></a
+            >.
+          </p>
         </div>
-        <p class="sub" style="margin-top:20px">The two feeds are <a href="https://gbfs.citibikenyc.com/gbfs/en/station_information.json"><code>station_information</code></a> and <a href="https://gbfs.citibikenyc.com/gbfs/en/station_status.json"><code>station_status</code></a>.</p>
-      </div>
-    </section>
+      </section>
 
-    <section class="alt" id="upgrading">
+      <section class="alt" id="upgrading">
+        <div class="wrap">
+          <h2>Coming from 2.x</h2>
+          <p class="sub">
+            Citi Bike shut down <code>appservices.citibikenyc.com</code>, so 3.0.0 reads GBFS
+            instead.
+          </p>
+          <ul>
+            <li>
+              Your callback code keeps working. <code>getStations()</code> returns the same
+              envelope, the same numeric station <code>id</code> and <code>nearbyStations</code>.
+            </li>
+            <li>
+              <code>stationId</code>, <code>availableEbikes</code>, <code>shortName</code>,
+              <code>capacity</code> and <code>lastReported</code> are new.
+            </li>
+            <li>
+              <code>getBranches()</code> and <code>getHelmets()</code> always call back with
+              <code>ok: false</code>. That data isn't published anymore.
+            </li>
+            <li>
+              Options you pass now override the defaults, and a failed request calls back instead of
+              hanging.
+            </li>
+            <li>
+              New code can use the promise methods: <code>stations()</code>, <code>station()</code>,
+              <code>nearest()</code> and <code>feed()</code>.
+            </li>
+          </ul>
+          <p>
+            The full list is in the
+            <a href="https://github.com/cascadiacollections/citibike/blob/master/CHANGELOG.md"
+              >changelog</a
+            >.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
       <div class="wrap">
-        <h2>Coming from 2.x</h2>
-        <p class="sub">Citi Bike shut down <code>appservices.citibikenyc.com</code>, so 3.0.0 reads GBFS instead.</p>
-        <ul>
-          <li>Your callback code keeps working. <code>getStations()</code> returns the same envelope, the same numeric station <code>id</code> and <code>nearbyStations</code>.</li>
-          <li><code>stationId</code>, <code>availableEbikes</code>, <code>shortName</code>, <code>capacity</code> and <code>lastReported</code> are new.</li>
-          <li><code>getBranches()</code> and <code>getHelmets()</code> always call back with <code>ok: false</code>. That data isn't published anymore.</li>
-          <li>Options you pass now override the defaults, and a failed request calls back instead of hanging.</li>
-          <li>New code can use the promise methods: <code>stations()</code>, <code>station()</code>, <code>nearest()</code> and <code>feed()</code>.</li>
-        </ul>
-        <p>The full list is in the <a href="https://github.com/cascadiacollections/citibike/blob/master/CHANGELOG.md">changelog</a>.</p>
+        <p>
+          MIT licensed. citibike is an independent project and is not affiliated with Citi Bike,
+          Lyft or Citi.
+        </p>
+        <p>
+          <a href="api/">API reference</a> ·
+          <a href="https://github.com/cascadiacollections/citibike">GitHub</a> ·
+          <a href="https://www.npmjs.com/package/citibike">npm</a> ·
+          <a href="https://github.com/cascadiacollections/citibike/blob/master/CHANGELOG.md"
+            >Changelog</a
+          >
+        </p>
       </div>
-    </section>
-  </main>
+    </footer>
 
-  <footer class="site-footer">
-    <div class="wrap">
-      <p>MIT licensed. citibike is an independent project and is not affiliated with Citi Bike, Lyft or Citi.</p>
-      <p>
-        <a href="api/">API reference</a> ·
-        <a href="https://github.com/cascadiacollections/citibike">GitHub</a> ·
-        <a href="https://www.npmjs.com/package/citibike">npm</a> ·
-        <a href="https://github.com/cascadiacollections/citibike/blob/master/CHANGELOG.md">Changelog</a>
-      </p>
-    </div>
-  </footer>
-
-  <script type="module" src="assets/hero.js"></script>
-  <script>
-    // Show the install note only while the npm registry's latest release is
-    // older than 3.x. Without JavaScript, or once 3.x is published, it stays hidden.
-    (function () {
-      fetch('https://registry.npmjs.org/citibike/latest', { headers: { Accept: 'application/json' } })
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (pkg) {
-          if (pkg && parseInt(String(pkg.version).split('.')[0], 10) < 3) {
-            document.getElementById('npm-note').hidden = false;
-          }
+    <script type="module" src="assets/hero.js"></script>
+    <script>
+      // Show the install note only while the npm registry's latest release is
+      // older than 3.x. Without JavaScript, or once 3.x is published, it stays hidden.
+      (function () {
+        fetch('https://registry.npmjs.org/citibike/latest', {
+          headers: { Accept: 'application/json' }
         })
-        .catch(function () {});
-    })();
-  </script>
-</body>
+          .then(function (r) {
+            return r.ok ? r.json() : null;
+          })
+          .then(function (pkg) {
+            if (pkg && parseInt(String(pkg.version).split('.')[0], 10) < 3) {
+              document.getElementById('npm-note').hidden = false;
+            }
+          })
+          .catch(function () {});
+      })();
+    </script>
+  </body>
 </html>

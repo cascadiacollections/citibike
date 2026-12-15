@@ -16,10 +16,10 @@ Figures below are from the Workers limits and pricing docs as of November 2026.
 
 The cache cuts **origin** traffic, not Worker invocations. Every poll still runs the Worker. The Cache API then serves the compact JSON, so Citi Bike's feed is fetched about once a minute per colo that has a viewer, regardless of how many browsers are open.
 
-| | Workers Free |
-| --- | --- |
-| Requests | 100,000 / day |
-| CPU time | 10 ms / invocation |
+|              | Workers Free                                                                     |
+| ------------ | -------------------------------------------------------------------------------- |
+| Requests     | 100,000 / day                                                                    |
+| CPU time     | 10 ms / invocation                                                               |
 | Workers Logs | 200,000 events / day included (this Worker samples logs at 10% and traces at 1%) |
 
 The page polls every 60 seconds, and only while the tab is visible, the hero is on screen, Save-Data is off, and someone has interacted in the last 30 minutes. A visitor who looks for a few minutes costs a handful of requests.

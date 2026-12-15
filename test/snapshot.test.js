@@ -41,18 +41,21 @@ const ROUTES = {
 };
 
 function station(overrides) {
-  return Object.assign({
-    id: 'uuid-a',
-    legacyId: 72,
-    name: 'W 52 St & 11 Ave',
-    latitude: 40.76727216,
-    longitude: -73.99392888,
-    bikesAvailable: 12,
-    ebikesAvailable: 3,
-    docksAvailable: 22,
-    isInstalled: true,
-    isRenting: true
-  }, overrides);
+  return Object.assign(
+    {
+      id: 'uuid-a',
+      legacyId: 72,
+      name: 'W 52 St & 11 Ave',
+      latitude: 40.76727216,
+      longitude: -73.99392888,
+      bikesAvailable: 12,
+      ebikesAvailable: 3,
+      docksAvailable: 22,
+      isInstalled: true,
+      isRenting: true
+    },
+    overrides
+  );
 }
 
 function recorder() {
@@ -66,15 +69,22 @@ function recorder() {
 
 function run(env) {
   return new Promise((resolve) => {
-    execFile(process.execPath, [script], { env: Object.assign({}, process.env, env) }, (error, stdout, stderr) => {
-      resolve({ code: error ? error.code : 0, stdout: stdout, stderr: stderr });
-    });
+    execFile(
+      process.execPath,
+      [script],
+      { env: Object.assign({}, process.env, env) },
+      (error, stdout, stderr) => {
+        resolve({ code: error ? error.code : 0, stdout: stdout, stderr: stderr });
+      }
+    );
   });
 }
 
 describe('buildRows()', () => {
   it('should build [id, name, dlat, dlon, bikes, ebikes, docks, active]', () => {
-    assert.deepEqual(buildRows([station()]), [[72, 'W 52 St & 11 Ave', 16727, 10607, 12, 3, 22, 1]]);
+    assert.deepEqual(buildRows([station()]), [
+      [72, 'W 52 St & 11 Ave', 16727, 10607, 12, 3, 22, 1]
+    ]);
   });
 
   it('should store coordinates as offsets that round-trip to 5 decimal places', () => {
@@ -95,11 +105,16 @@ describe('buildRows()', () => {
       station({ legacyId: 2, isInstalled: false }),
       station({ legacyId: 3, isRenting: false })
     ]);
-    assert.deepEqual(rows.map((r) => r[7]), [1, 0, 0]);
+    assert.deepEqual(
+      rows.map((r) => r[7]),
+      [1, 0, 0]
+    );
   });
 
   it('should write whole numbers for counts, and 0 for missing ones', () => {
-    const row = buildRows([station({ bikesAvailable: 4.9, ebikesAvailable: undefined, docksAvailable: null })])[0];
+    const row = buildRows([
+      station({ bikesAvailable: 4.9, ebikesAvailable: undefined, docksAvailable: null })
+    ])[0];
     assert.deepEqual(row.slice(4, 7), [4, 0, 0]);
   });
 
@@ -111,7 +126,10 @@ describe('buildRows()', () => {
       station({ legacyId: 72 }),
       station({ legacyId: 1000 })
     ]);
-    assert.deepEqual(rows.map((r) => r[0]), [72, 300, 1000, 'a', 'b']);
+    assert.deepEqual(
+      rows.map((r) => r[0]),
+      [72, 300, 1000, 'a', 'b']
+    );
   });
 
   it('should leave out stations without coordinates, a name or an id', () => {
@@ -122,12 +140,19 @@ describe('buildRows()', () => {
       station({ legacyId: 4, id: '' }),
       station({ legacyId: 5 })
     ]);
-    assert.deepEqual(rows.map((r) => r[0]), [5]);
+    assert.deepEqual(
+      rows.map((r) => r[0]),
+      [5]
+    );
   });
 
   it('should throw when two stations end up with the same id', () => {
-    assert.throws(() => buildRows([station(), station({ id: 'uuid-b' })]), { message: 'Duplicate station id 72' });
-    assert.throws(() => buildRows([station({ legacyId: null, id: '72' }), station()]), { message: 'Duplicate station id 72' });
+    assert.throws(() => buildRows([station(), station({ id: 'uuid-b' })]), {
+      message: 'Duplicate station id 72'
+    });
+    assert.throws(() => buildRows([station({ legacyId: null, id: '72' }), station()]), {
+      message: 'Duplicate station id 72'
+    });
   });
 });
 
@@ -162,24 +187,35 @@ describe('snapshot()', () => {
     assert.equal(payload.stations.length, 2100);
 
     // The fixture city gives station i the legacy id 100 + i.
-    assert.deepEqual(payload.stations.map((r) => r[0]), payload.stations.map((r, i) => 100 + i));
+    assert.deepEqual(
+      payload.stations.map((r) => r[0]),
+      payload.stations.map((r, i) => 100 + i)
+    );
     assert.deepEqual(payload.stations[6].slice(0, 2), [106, 'Station 6']);
     assert.deepEqual(payload.stations[6].slice(4), [6, 2, 1, 1]);
     assert.equal(payload.stations[11][7], 0);
     payload.stations.forEach((row) => {
       assert.equal(row.length, 8);
-      assert.deepEqual(row.map((v) => typeof v), ['number', 'string', 'number', 'number', 'number', 'number', 'number', 'number']);
+      assert.deepEqual(
+        row.map((v) => typeof v),
+        ['number', 'string', 'number', 'number', 'number', 'number', 'number', 'number']
+      );
       row.slice(2).forEach((v) => assert.ok(Number.isInteger(v)));
     });
 
     // No whitespace: the file is served as is.
     assert.equal(raw, JSON.stringify(payload));
-    assert.deepEqual(log.lines, { log: ['Wrote 2100 stations, ' + raw.length + ' bytes.'], warn: [] });
+    assert.deepEqual(log.lines, {
+      log: ['Wrote 2100 stations, ' + raw.length + ' bytes.'],
+      warn: []
+    });
   });
 
   it('should leave the file untouched when the rows have not changed', async () => {
     await snapshot({ restBase: server.base + '/city', out: out, log: log });
-    const stale = fs.readFileSync(out, 'utf8').replace(/"generatedAt":"[^"]+"/, '"generatedAt":"2020-01-01T00:00:00.000Z"');
+    const stale = fs
+      .readFileSync(out, 'utf8')
+      .replace(/"generatedAt":"[^"]+"/, '"generatedAt":"2020-01-01T00:00:00.000Z"');
     fs.writeFileSync(out, stale);
     // Backdate the file, so a rewrite with identical bytes would still show.
     const old = new Date('2020-01-01T00:00:00.000Z');
@@ -207,7 +243,11 @@ describe('snapshot()', () => {
     await snapshot({ restBase: server.base + '/city', out: out, log: log });
     const good = fs.readFileSync(out, 'utf8');
 
-    for (const stale of [good.replace('"lat0":4060000', '"lat0":0'), good.replace('"lon0":-7410000', '"lon0":0'), '{ not json']) {
+    for (const stale of [
+      good.replace('"lat0":4060000', '"lat0":0'),
+      good.replace('"lon0":-7410000', '"lon0":0'),
+      '{ not json'
+    ]) {
       fs.writeFileSync(out, stale);
       const result = await snapshot({ restBase: server.base + '/city', out: out, log: log });
       assert.equal(result.written, true);
@@ -222,16 +262,22 @@ describe('snapshot()', () => {
     await snapshot({ restBase: server.base + '/city', out: out, log: log });
     const good = fs.readFileSync(out, 'utf8');
 
-    const error = await rejected(snapshot({ restBase: server.base + '/small', out: out, log: log }));
+    const error = await rejected(
+      snapshot({ restBase: server.base + '/small', out: out, log: log })
+    );
     assert.equal(error.message, 'Only 1999 stations; refusing to overwrite the snapshot.');
     assert.equal(fs.readFileSync(out, 'utf8'), good);
   });
 
   it('should not create a file when it refuses or the feeds fail', async () => {
-    const few = await rejected(snapshot({ restBase: server.base + '/gbfs/en', out: out, log: log }));
+    const few = await rejected(
+      snapshot({ restBase: server.base + '/gbfs/en', out: out, log: log })
+    );
     assert.equal(few.message, 'Only 2 stations; refusing to overwrite the snapshot.');
 
-    const down = await rejected(snapshot({ restBase: server.base + '/nowhere', out: out, log: log }));
+    const down = await rejected(
+      snapshot({ restBase: server.base + '/nowhere', out: out, log: log })
+    );
     assert.equal(down.code, 'EHTTP');
     assert.equal(fs.existsSync(path.dirname(out)), false);
     assert.deepEqual(log.lines, { log: [], warn: [] });
@@ -241,37 +287,68 @@ describe('snapshot()', () => {
     const result = await snapshot({ restBase: server.base + '/big', out: out, log: log });
     assert.equal(result.written, true);
     assert.ok(result.bytes > 150000);
-    assert.deepEqual(log.lines.warn, ['Snapshot is ' + result.bytes + ' bytes, over the 150000 byte target.']);
+    assert.deepEqual(log.lines.warn, [
+      'Snapshot is ' + result.bytes + ' bytes, over the 150000 byte target.'
+    ]);
     assert.equal(JSON.parse(fs.readFileSync(out, 'utf8')).stations.length, 4200);
   });
 
   describe('as a command', () => {
     it('should write the file named by the environment and exit 0', async () => {
-      const first = await run({ CITIBIKE_GBFS_BASE: server.base + '/city', CITIBIKE_SNAPSHOT_OUT: out });
-      assert.deepEqual(first, { code: 0, stdout: 'Wrote 2100 stations, ' + fs.statSync(out).size + ' bytes.\n', stderr: '' });
+      const first = await run({
+        CITIBIKE_GBFS_BASE: server.base + '/city',
+        CITIBIKE_SNAPSHOT_OUT: out
+      });
+      assert.deepEqual(first, {
+        code: 0,
+        stdout: 'Wrote 2100 stations, ' + fs.statSync(out).size + ' bytes.\n',
+        stderr: ''
+      });
 
-      const again = await run({ CITIBIKE_GBFS_BASE: server.base + '/city', CITIBIKE_SNAPSHOT_OUT: out });
-      assert.deepEqual(again, { code: 0, stdout: 'Snapshot unchanged (2100 stations).\n', stderr: '' });
+      const again = await run({
+        CITIBIKE_GBFS_BASE: server.base + '/city',
+        CITIBIKE_SNAPSHOT_OUT: out
+      });
+      assert.deepEqual(again, {
+        code: 0,
+        stdout: 'Snapshot unchanged (2100 stations).\n',
+        stderr: ''
+      });
     });
 
     it('should print the reason and exit 1 when it refuses', async () => {
-      const result = await run({ CITIBIKE_GBFS_BASE: server.base + '/small', CITIBIKE_SNAPSHOT_OUT: out });
-      assert.deepEqual(result, { code: 1, stdout: '', stderr: 'Only 1999 stations; refusing to overwrite the snapshot.\n' });
+      const result = await run({
+        CITIBIKE_GBFS_BASE: server.base + '/small',
+        CITIBIKE_SNAPSHOT_OUT: out
+      });
+      assert.deepEqual(result, {
+        code: 1,
+        stdout: '',
+        stderr: 'Only 1999 stations; refusing to overwrite the snapshot.\n'
+      });
       assert.equal(fs.existsSync(out), false);
     });
 
     it('should print the reason and exit 1 when the feeds fail', async () => {
-      const result = await run({ CITIBIKE_GBFS_BASE: server.base + '/nowhere', CITIBIKE_SNAPSHOT_OUT: out });
+      const result = await run({
+        CITIBIKE_GBFS_BASE: server.base + '/nowhere',
+        CITIBIKE_SNAPSHOT_OUT: out
+      });
       assert.equal(result.code, 1);
       assert.equal(result.stdout, '');
-      assert.match(result.stderr, /^HTTP 404 from http:\/\/127\.0\.0\.1:\d+\/nowhere\/station_(information|status)\.json\n$/);
+      assert.match(
+        result.stderr,
+        /^HTTP 404 from http:\/\/127\.0\.0\.1:\d+\/nowhere\/station_(information|status)\.json\n$/
+      );
     });
   });
 });
 
 describe('the committed snapshot', () => {
   it('should have the shape the script writes', () => {
-    const payload = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'site', 'data', 'stations.json'), 'utf8'));
+    const payload = JSON.parse(
+      fs.readFileSync(path.join(__dirname, '..', 'site', 'data', 'stations.json'), 'utf8')
+    );
     assert.deepEqual(Object.keys(payload), ['generatedAt', 'lat0', 'lon0', 'stations']);
     assert.equal(payload.lat0, LAT0);
     assert.equal(payload.lon0, LON0);

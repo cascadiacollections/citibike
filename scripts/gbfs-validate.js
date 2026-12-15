@@ -38,8 +38,8 @@ var DEFAULT_REPORT = path.join(__dirname, '..', 'gbfs-report.json');
 
 /** Discovery URLs. One version, one URL, one request batch inside validation(). */
 var FEEDS = {
-  '1.1': 'https://gbfs.citibikenyc.com/gbfs/gbfs.json',
-  '2.3': 'https://gbfs.citibikenyc.com/gbfs/2.3/gbfs.json'
+  1.1: 'https://gbfs.citibikenyc.com/gbfs/gbfs.json',
+  2.3: 'https://gbfs.citibikenyc.com/gbfs/2.3/gbfs.json'
 };
 
 var ISSUE_TITLE = 'GBFS feed validation: new upstream errors';
@@ -51,10 +51,13 @@ var ISSUE_TITLE = 'GBFS feed validation: new upstream errors';
  */
 var KNOWN_NOTES = {
   'gbfs.json enum name': 'gbfs.json lists ebikes_at_stations, which is not a GBFS 1.1 feed name.',
-  'gbfs_versions.json enum version': 'gbfs_versions.json publishes version strings such as "v1.1" instead of "1.1".',
-  'station_status.json minimum last_reported': 'Some station_status.json stations report last_reported earlier than the schema minimum of 1450155600.',
+  'gbfs_versions.json enum version':
+    'gbfs_versions.json publishes version strings such as "v1.1" instead of "1.1".',
+  'station_status.json minimum last_reported':
+    'Some station_status.json stations report last_reported earlier than the schema minimum of 1450155600.',
   'system_pricing_plans.json type price': 'system_pricing_plans.json price is not a number.',
-  'system_pricing_plans.json type is_taxable': 'system_pricing_plans.json is_taxable is not a number (0 or 1).'
+  'system_pricing_plans.json type is_taxable':
+    'system_pricing_plans.json is_taxable is not a number (0 or 1).'
 };
 
 function fail(message) {
@@ -145,17 +148,26 @@ function shapesFromReport(report) {
 function diffShapes(baseline, current) {
   var known = Object.create(null);
   var present = Object.create(null);
-  (baseline || []).forEach(function (shape) { known[shapeKey(shape)] = true; });
-  (current || []).forEach(function (shape) { present[shapeKey(shape)] = true; });
+  (baseline || []).forEach(function (shape) {
+    known[shapeKey(shape)] = true;
+  });
+  (current || []).forEach(function (shape) {
+    present[shapeKey(shape)] = true;
+  });
   return {
-    newShapes: (current || []).filter(function (shape) { return !known[shapeKey(shape)]; }),
-    resolvedShapes: (baseline || []).filter(function (shape) { return !present[shapeKey(shape)]; })
+    newShapes: (current || []).filter(function (shape) {
+      return !known[shapeKey(shape)];
+    }),
+    resolvedShapes: (baseline || []).filter(function (shape) {
+      return !present[shapeKey(shape)];
+    })
   };
 }
 
 function baselineDocument(meta, shapes) {
   return {
-    description: 'Error shapes the live Citi Bike GBFS 1.1 feed already produces. ' +
+    description:
+      'Error shapes the live Citi Bike GBFS 1.1 feed already produces. ' +
       'A shape is the file, the JSON Schema path and the keyword. The same error on many stations or languages is one shape. ' +
       'Rewrite this file with npm run gbfs:baseline after a new shape is accepted.',
     url: meta.url,
@@ -183,7 +195,9 @@ function issueMarker(shapes) {
 function runUrl() {
   if (!process.env.GITHUB_REPOSITORY || !process.env.GITHUB_RUN_ID) return '';
   var server = process.env.GITHUB_SERVER_URL || 'https://github.com';
-  return server + '/' + process.env.GITHUB_REPOSITORY + '/actions/runs/' + process.env.GITHUB_RUN_ID;
+  return (
+    server + '/' + process.env.GITHUB_REPOSITORY + '/actions/runs/' + process.env.GITHUB_RUN_ID
+  );
 }
 
 function issueBody(meta, newShapes) {
@@ -300,12 +314,16 @@ function parseArgs(argv) {
 function help() {
   console.log(
     'Usage: node scripts/gbfs-validate.js [--write-baseline] [--version 1.1|2.3] [--url URL] [--report FILE]\n' +
-    '\n' +
-    'Validates one GBFS discovery file. The default is GBFS 1.1:\n' +
-    '  ' + FEEDS['1.1'] + '\n' +
-    '--version 2.3 checks this file once and does not update the baseline:\n' +
-    '  ' + FEEDS['2.3'] + '\n' +
-    '--write-baseline rewrites scripts/gbfs-baseline.json from the 1.1 feed.'
+      '\n' +
+      'Validates one GBFS discovery file. The default is GBFS 1.1:\n' +
+      '  ' +
+      FEEDS['1.1'] +
+      '\n' +
+      '--version 2.3 checks this file once and does not update the baseline:\n' +
+      '  ' +
+      FEEDS['2.3'] +
+      '\n' +
+      '--write-baseline rewrites scripts/gbfs-baseline.json from the 1.1 feed.'
   );
 }
 
@@ -334,84 +352,129 @@ function main() {
     fail('--write-baseline only updates the GBFS 1.1 baseline for ' + FEEDS['1.1']);
   }
 
-  validateOnce(url, args.version).then(function (report) {
-    if (!report || !report.summary || report.summary.versionUnimplemented || !Array.isArray(report.files)) {
-      fail('The validator did not return a feed report.');
-    }
+  validateOnce(url, args.version)
+    .then(function (report) {
+      if (
+        !report ||
+        !report.summary ||
+        report.summary.versionUnimplemented ||
+        !Array.isArray(report.files)
+      ) {
+        fail('The validator did not return a feed report.');
+      }
 
-    var shapes = shapesFromReport(report);
-    var meta = {
-      url: url,
-      gbfsVersion: args.version,
-      validatorVersion: report.summary.validatorVersion || validatorPackage.version,
-      generatedAt: new Date().toISOString()
-    };
+      var shapes = shapesFromReport(report);
+      var meta = {
+        url: url,
+        gbfsVersion: args.version,
+        validatorVersion: report.summary.validatorVersion || validatorPackage.version,
+        generatedAt: new Date().toISOString()
+      };
 
-    if (args.writeBaseline) {
-      writeJson(BASELINE_PATH, baselineDocument(meta, shapes));
-      console.log('Wrote ' + path.relative(process.cwd(), BASELINE_PATH) + ' (' + shapes.length + ' shapes).');
+      if (args.writeBaseline) {
+        writeJson(BASELINE_PATH, baselineDocument(meta, shapes));
+        console.log(
+          'Wrote ' +
+            path.relative(process.cwd(), BASELINE_PATH) +
+            ' (' +
+            shapes.length +
+            ' shapes).'
+        );
+        return;
+      }
+
+      var compared = defaultFeed;
+      var diff = compared
+        ? diffShapes(readBaseline(BASELINE_PATH), shapes)
+        : { newShapes: [], resolvedShapes: [] };
+      var document = {
+        description:
+          'One gbfs-validator run. errors lists every finding. shapes collapses those findings to file + schema path + keyword. Feed bodies are not included.',
+        url: meta.url,
+        gbfsVersion: meta.gbfsVersion,
+        docked: true,
+        validatorVersion: meta.validatorVersion,
+        generatedAt: meta.generatedAt,
+        compared: compared,
+        issueTitle: ISSUE_TITLE,
+        summary: {
+          hasErrors: !!report.summary.hasErrors,
+          errorsCount: report.summary.errorsCount || 0,
+          version: report.summary.version || null
+        },
+        shapes: shapes,
+        newShapes: diff.newShapes,
+        resolvedShapes: diff.resolvedShapes,
+        issue: diff.newShapes.length
+          ? {
+              title: ISSUE_TITLE,
+              marker: issueMarker(diff.newShapes),
+              body: issueBody(meta, diff.newShapes)
+            }
+          : null,
+        files: report.files.map(slimFile)
+      };
+      writeJson(args.report, document);
+
+      console.log(
+        'GBFS ' +
+          meta.gbfsVersion +
+          ' ' +
+          meta.url +
+          '\n' +
+          'validator ' +
+          meta.validatorVersion +
+          '\n' +
+          shapes.length +
+          ' shapes (' +
+          document.summary.errorsCount +
+          ' errors). ' +
+          'New: ' +
+          diff.newShapes.length +
+          '. No longer present: ' +
+          diff.resolvedShapes.length +
+          '.'
+      );
+      if (!compared) {
+        console.log('Not the GBFS 1.1 baseline feed; shapes were not compared.');
+      }
+      console.log('Wrote ' + args.report);
+
+      var summary = [
+        '### GBFS validation (advisory)',
+        '',
+        'Validated `' +
+          meta.url +
+          '` as GBFS ' +
+          meta.gbfsVersion +
+          ' once, with gbfs-validator ' +
+          meta.validatorVersion +
+          '.',
+        '',
+        compared
+          ? 'Shapes: ' +
+            shapes.length +
+            '. New: ' +
+            diff.newShapes.length +
+            '. In the baseline but absent this run: ' +
+            diff.resolvedShapes.length +
+            '.'
+          : 'This run did not use the GBFS 1.1 baseline, so it did not open or close an issue.',
+        ''
+      ];
+      if (diff.newShapes.length) {
+        summary.push('New shapes:', '');
+        diff.newShapes.forEach(function (shape) {
+          summary.push('- `' + shape.file + '` `' + shape.keyword + '` `' + shape.schemaPath + '`');
+        });
+        summary.push('');
+      }
+      writeSummary(summary.join('\n'));
       return;
-    }
-
-    var compared = defaultFeed;
-    var diff = compared ? diffShapes(readBaseline(BASELINE_PATH), shapes) : { newShapes: [], resolvedShapes: [] };
-    var document = {
-      description: 'One gbfs-validator run. errors lists every finding. shapes collapses those findings to file + schema path + keyword. Feed bodies are not included.',
-      url: meta.url,
-      gbfsVersion: meta.gbfsVersion,
-      docked: true,
-      validatorVersion: meta.validatorVersion,
-      generatedAt: meta.generatedAt,
-      compared: compared,
-      issueTitle: ISSUE_TITLE,
-      summary: {
-        hasErrors: !!report.summary.hasErrors,
-        errorsCount: report.summary.errorsCount || 0,
-        version: report.summary.version || null
-      },
-      shapes: shapes,
-      newShapes: diff.newShapes,
-      resolvedShapes: diff.resolvedShapes,
-      issue: diff.newShapes.length
-        ? { title: ISSUE_TITLE, marker: issueMarker(diff.newShapes), body: issueBody(meta, diff.newShapes) }
-        : null,
-      files: report.files.map(slimFile)
-    };
-    writeJson(args.report, document);
-
-    console.log(
-      'GBFS ' + meta.gbfsVersion + ' ' + meta.url + '\n' +
-      'validator ' + meta.validatorVersion + '\n' +
-      shapes.length + ' shapes (' + document.summary.errorsCount + ' errors). ' +
-      'New: ' + diff.newShapes.length + '. No longer present: ' + diff.resolvedShapes.length + '.'
-    );
-    if (!compared) {
-      console.log('Not the GBFS 1.1 baseline feed; shapes were not compared.');
-    }
-    console.log('Wrote ' + args.report);
-
-    var summary = [
-      '### GBFS validation (advisory)',
-      '',
-      'Validated `' + meta.url + '` as GBFS ' + meta.gbfsVersion + ' once, with gbfs-validator ' + meta.validatorVersion + '.',
-      '',
-      compared
-        ? 'Shapes: ' + shapes.length + '. New: ' + diff.newShapes.length + '. In the baseline but absent this run: ' + diff.resolvedShapes.length + '.'
-        : 'This run did not use the GBFS 1.1 baseline, so it did not open or close an issue.',
-      ''
-    ];
-    if (diff.newShapes.length) {
-      summary.push('New shapes:', '');
-      diff.newShapes.forEach(function (shape) {
-        summary.push('- `' + shape.file + '` `' + shape.keyword + '` `' + shape.schemaPath + '`');
-      });
-      summary.push('');
-    }
-    writeSummary(summary.join('\n'));
-    return;
-  }).catch(function (error) {
-    fail(error && error.message ? error.message : 'validation() failed');
-  });
+    })
+    .catch(function (error) {
+      fail(error && error.message ? error.message : 'validation() failed');
+    });
 }
 
 module.exports = {

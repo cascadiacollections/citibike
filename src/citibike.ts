@@ -34,7 +34,8 @@ const pkg: { version: string } = require('../package.json');
  *
  * @private
  */
-const DISCONTINUED = 'is not available: Citi Bike retired the appservices.citibikenyc.com API ' +
+const DISCONTINUED =
+  'is not available: Citi Bike retired the appservices.citibikenyc.com API ' +
   'and its GBFS feeds have no equivalent data.';
 
 const EARTH_RADIUS_M = 6371008.8;
@@ -54,26 +55,30 @@ const NEARBY_COUNT = 5;
  * `EPAYLOAD` the JSON was valid but not shaped like the GBFS feed that was asked for.
  */
 class CitibikeError extends Error {
-    // Declared, not initialised, so the compiled class assigns these in the
-    // constructor only and has no class fields.
-    declare name: 'CitibikeError';
+  // Declared, not initialised, so the compiled class assigns these in the
+  // constructor only and has no class fields.
+  declare name: 'CitibikeError';
 
-    /** What went wrong. */
-    declare code: Citibike.ErrorCode;
+  /** What went wrong. */
+  declare code: Citibike.ErrorCode;
 
-    /** The URL that was requested, if there was one. */
-    declare url: string | null;
+  /** The URL that was requested, if there was one. */
+  declare url: string | null;
 
-    /** The HTTP status, when `code` is `"EHTTP"`. */
-    declare status: number | null;
+  /** The HTTP status, when `code` is `"EHTTP"`. */
+  declare status: number | null;
 
-    constructor( code: Citibike.ErrorCode, message: string, details?: { url?: string; status?: number; cause?: unknown } ) {
-        super(message, details && details.cause ? { cause: details.cause } : undefined);
-        this.name = 'CitibikeError';
-        this.code = code;
-        this.url = details && details.url != null ? details.url : null;
-        this.status = details && details.status != null ? details.status : null;
-    }
+  constructor(
+    code: Citibike.ErrorCode,
+    message: string,
+    details?: { url?: string; status?: number; cause?: unknown }
+  ) {
+    super(message, details && details.cause ? { cause: details.cause } : undefined);
+    this.name = 'CitibikeError';
+    this.code = code;
+    this.url = details && details.url != null ? details.url : null;
+    this.status = details && details.status != null ? details.status : null;
+  }
 }
 
 /**
@@ -85,217 +90,232 @@ class CitibikeError extends Error {
  * keep the 2.x signatures and result shapes.
  */
 interface Citibike {
-    /** Default client options. Passing options to the constructor does not change this. */
-    defaults: Citibike.ResolvedOptions;
+  /** Default client options. Passing options to the constructor does not change this. */
+  defaults: Citibike.ResolvedOptions;
 
-    /** Defaults merged with the options passed to the constructor. `headers` are merged, not replaced. */
-    options: Citibike.ResolvedOptions;
+  /** Defaults merged with the options passed to the constructor. `headers` are merged, not replaced. */
+  options: Citibike.ResolvedOptions;
 
-    /**
-     * Every Citi Bike station with its live availability: the GBFS
-     * `station_information` and `station_status` feeds joined by station id.
-     * Stations that appear in only one of the two feeds are left out.
-     *
-     * Both feeds are cached for as long as their own `ttl` says (60 seconds at the
-     * time of writing), so calling this in a loop does not hammer Citi Bike.
-     *
-     * @method stations
-     * @param {RequestOptions} [options] Per-call options.
-     * @returns {Promise<Station[]>} Resolves with every station. Rejects with a {@link CitibikeError}.
-     * @example
-     * const stations = await citibike.stations();
-     * const renting = stations.filter((s) => s.isRenting && s.bikesAvailable > 0);
-     * console.log(renting.length + ' stations have a bike right now');
-     */
-    stations(options?: Citibike.RequestOptions): Promise<Citibike.Station[]>;
+  /**
+   * Every Citi Bike station with its live availability: the GBFS
+   * `station_information` and `station_status` feeds joined by station id.
+   * Stations that appear in only one of the two feeds are left out.
+   *
+   * Both feeds are cached for as long as their own `ttl` says (60 seconds at the
+   * time of writing), so calling this in a loop does not hammer Citi Bike.
+   *
+   * @method stations
+   * @param {RequestOptions} [options] Per-call options.
+   * @returns {Promise<Station[]>} Resolves with every station. Rejects with a {@link CitibikeError}.
+   * @example
+   * const stations = await citibike.stations();
+   * const renting = stations.filter((s) => s.isRenting && s.bikesAvailable > 0);
+   * console.log(renting.length + ' stations have a bike right now');
+   */
+  stations(options?: Citibike.RequestOptions): Promise<Citibike.Station[]>;
 
-    /**
-     * Looks up one station. `id` can be the GBFS `station_id`, the numeric legacy
-     * id that 2.x used (`72`), or the short name printed on the dock (`"6926.01"`).
-     *
-     * @method station
-     * @param {String|Number}  id        Station id, legacy id or short name.
-     * @param {RequestOptions} [options] Per-call options.
-     * @returns {Promise<Station|null>} Resolves with the station, or `null` if there is no match. Rejects with a {@link CitibikeError}.
-     * @example
-     * const station = await citibike.station(72);
-     * if (station) console.log(station.name, station.bikesAvailable);
-     */
-    station(id: string | number, options?: Citibike.RequestOptions): Promise<Citibike.Station | null>;
+  /**
+   * Looks up one station. `id` can be the GBFS `station_id`, the numeric legacy
+   * id that 2.x used (`72`), or the short name printed on the dock (`"6926.01"`).
+   *
+   * @method station
+   * @param {String|Number}  id        Station id, legacy id or short name.
+   * @param {RequestOptions} [options] Per-call options.
+   * @returns {Promise<Station|null>} Resolves with the station, or `null` if there is no match. Rejects with a {@link CitibikeError}.
+   * @example
+   * const station = await citibike.station(72);
+   * if (station) console.log(station.name, station.bikesAvailable);
+   */
+  station(id: string | number, options?: Citibike.RequestOptions): Promise<Citibike.Station | null>;
 
-    /**
-     * The stations closest to a point, nearest first. Each one has a `distance`
-     * in meters, measured in a straight line.
-     *
-     * @method nearest
-     * @param {Object}  point                Where to measure from.
-     * @param {Number}  point.latitude       Latitude in decimal degrees. `lat` is accepted too.
-     * @param {Number}  point.longitude      Longitude in decimal degrees. `lon` is accepted too.
-     * @param {Object}  [options]            Per-call options. Takes everything in {@link RequestOptions} as well.
-     * @param {Number}  [options.limit=5]    The most stations to return.
-     * @param {Number}  [options.radius]     Leave out stations further away than this many meters.
-     * @param {String}  [options.available]  `"bikes"`, `"ebikes"` or `"docks"`: only stations that can hand
-     *                                       one out (or take one back) right now.
-     * @returns {Promise<NearbyStation[]>} Resolves with the matching stations. Rejects with a {@link CitibikeError},
-     *                                     or a `TypeError` if `point` or an option is invalid.
-     * @example
-     * const [closest] = await citibike.nearest(
-     *   { latitude: 40.7527, longitude: -73.9772 },
-     *   { available: 'ebikes', radius: 800 }
-     * );
-     * if (closest) console.log(closest.name + ' is ' + Math.round(closest.distance) + ' m away');
-     */
-    nearest(point: Citibike.Point, options?: Citibike.NearestOptions): Promise<Citibike.NearbyStation[]>;
+  /**
+   * The stations closest to a point, nearest first. Each one has a `distance`
+   * in meters, measured in a straight line.
+   *
+   * @method nearest
+   * @param {Object}  point                Where to measure from.
+   * @param {Number}  point.latitude       Latitude in decimal degrees. `lat` is accepted too.
+   * @param {Number}  point.longitude      Longitude in decimal degrees. `lon` is accepted too.
+   * @param {Object}  [options]            Per-call options. Takes everything in {@link RequestOptions} as well.
+   * @param {Number}  [options.limit=5]    The most stations to return.
+   * @param {Number}  [options.radius]     Leave out stations further away than this many meters.
+   * @param {String}  [options.available]  `"bikes"`, `"ebikes"` or `"docks"`: only stations that can hand
+   *                                       one out (or take one back) right now.
+   * @returns {Promise<NearbyStation[]>} Resolves with the matching stations. Rejects with a {@link CitibikeError},
+   *                                     or a `TypeError` if `point` or an option is invalid.
+   * @example
+   * const [closest] = await citibike.nearest(
+   *   { latitude: 40.7527, longitude: -73.9772 },
+   *   { available: 'ebikes', radius: 800 }
+   * );
+   * if (closest) console.log(closest.name + ' is ' + Math.round(closest.distance) + ' m away');
+   */
+  nearest(
+    point: Citibike.Point,
+    options?: Citibike.NearestOptions
+  ): Promise<Citibike.NearbyStation[]>;
 
-    /** The `station_information` feed, exactly as served. See the general overload for details. */
-    feed(name: "station_information", options?: Citibike.RequestOptions): Promise<Citibike.Feed<{ stations: Citibike.GbfsStationInformation[] }>>;
+  /** The `station_information` feed, exactly as served. See the general overload for details. */
+  feed(
+    name: 'station_information',
+    options?: Citibike.RequestOptions
+  ): Promise<Citibike.Feed<{ stations: Citibike.GbfsStationInformation[] }>>;
 
-    /** The `station_status` feed, exactly as served. See the general overload for details. */
-    feed(name: "station_status", options?: Citibike.RequestOptions): Promise<Citibike.Feed<{ stations: Citibike.GbfsStationStatus[] }>>;
+  /** The `station_status` feed, exactly as served. See the general overload for details. */
+  feed(
+    name: 'station_status',
+    options?: Citibike.RequestOptions
+  ): Promise<Citibike.Feed<{ stations: Citibike.GbfsStationStatus[] }>>;
 
-    /**
-     * Any GBFS feed Citi Bike publishes, exactly as served:
-     * `{ last_updated, ttl, version, data }`. Use it for feeds this library has no
-     * dedicated method for, such as `system_information`, `system_regions`,
-     * `system_alerts`, `system_pricing_plans` or `ebikes_at_stations`.
-     *
-     * The result is cached for the feed's `ttl` and shared between callers, so
-     * treat it as read-only.
-     *
-     * @method feed
-     * @param {String}         name      Feed name (`"system_alerts"`), a path under `restBase`
-     *                                   (`"/system_alerts.json"`) or an absolute URL.
-     * @param {RequestOptions} [options] Per-call options.
-     * @returns {Promise<Object>} Resolves with the feed. Rejects with a {@link CitibikeError}.
-     * @example
-     * const info = await citibike.feed('system_information');
-     * console.log(info.data.name, info.data.timezone);
-     */
-    feed<T extends object = { [field: string]: unknown }>(name: string, options?: Citibike.RequestOptions): Promise<Citibike.Feed<T>>;
+  /**
+   * Any GBFS feed Citi Bike publishes, exactly as served:
+   * `{ last_updated, ttl, version, data }`. Use it for feeds this library has no
+   * dedicated method for, such as `system_information`, `system_regions`,
+   * `system_alerts`, `system_pricing_plans` or `ebikes_at_stations`.
+   *
+   * The result is cached for the feed's `ttl` and shared between callers, so
+   * treat it as read-only.
+   *
+   * @method feed
+   * @param {String}         name      Feed name (`"system_alerts"`), a path under `restBase`
+   *                                   (`"/system_alerts.json"`) or an absolute URL.
+   * @param {RequestOptions} [options] Per-call options.
+   * @returns {Promise<Object>} Resolves with the feed. Rejects with a {@link CitibikeError}.
+   * @example
+   * const info = await citibike.feed('system_information');
+   * console.log(info.data.name, info.data.timezone);
+   */
+  feed<T extends object = { [field: string]: unknown }>(
+    name: string,
+    options?: Citibike.RequestOptions
+  ): Promise<Citibike.Feed<T>>;
 
-    /**
-     * Forgets every cached feed, so the next call fetches fresh data.
-     *
-     * @method clearCache
-     * @returns {Citibike} The client, for chaining.
-     */
-    clearCache(): this;
+  /**
+   * Forgets every cached feed, so the next call fetches fresh data.
+   *
+   * @method clearCache
+   * @returns {Citibike} The client, for chaining.
+   */
+  clearCache(): this;
 
-    /**
-     * `get()` without query string parameters. See the other overload for details.
-     *
-     * @param url URL, or a path starting with `/` that is resolved against `restBase`.
-     * @param callback Called once with the parsed JSON body, or an `ErrorResult`.
-     * @returns The client, for chaining.
-     */
-    get(url: string, callback: (data: any) => void): this;
+  /**
+   * `get()` without query string parameters. See the other overload for details.
+   *
+   * @param url URL, or a path starting with `/` that is resolved against `restBase`.
+   * @param callback Called once with the parsed JSON body, or an `ErrorResult`.
+   * @returns The client, for chaining.
+   */
+  get(url: string, callback: (data: any) => void): this;
 
-    /**
-     * Issues an HTTP(S) GET request and parses the JSON response. 2.x-compatible;
-     * new code should use {@link Citibike#feed}.
-     *
-     * The callback always receives a single object. On failure (network error,
-     * non-2xx status, timeout or invalid JSON) it is `{ ok: false, error, results: [] }`.
-     * On success it is the parsed JSON body, unchanged. Responses are never cached.
-     *
-     * Throws synchronously if `url` is null or `callback` is not a function.
-     *
-     * @method get
-     * @param {String}      url         URL, or a path starting with `/` that is resolved against `restBase`.
-     * @param {Object}      [params]    Query string parameters to append to the request.
-     * @param {Function}    callback    Called once with the parsed JSON body, or an {@link ErrorResult}.
-     * @returns {Citibike} The client, for chaining.
-     * @example
-     * citibike.get('/system_information.json', function (data) {
-     *   if (data.ok === false) return console.error(data.error);
-     *   console.log(data.data.name);
-     * });
-     */
-    get(url: string, params: Citibike.QueryParams | null, callback: (data: any) => void): this;
+  /**
+   * Issues an HTTP(S) GET request and parses the JSON response. 2.x-compatible;
+   * new code should use {@link Citibike#feed}.
+   *
+   * The callback always receives a single object. On failure (network error,
+   * non-2xx status, timeout or invalid JSON) it is `{ ok: false, error, results: [] }`.
+   * On success it is the parsed JSON body, unchanged. Responses are never cached.
+   *
+   * Throws synchronously if `url` is null or `callback` is not a function.
+   *
+   * @method get
+   * @param {String}      url         URL, or a path starting with `/` that is resolved against `restBase`.
+   * @param {Object}      [params]    Query string parameters to append to the request.
+   * @param {Function}    callback    Called once with the parsed JSON body, or an {@link ErrorResult}.
+   * @returns {Citibike} The client, for chaining.
+   * @example
+   * citibike.get('/system_information.json', function (data) {
+   *   if (data.ok === false) return console.error(data.error);
+   *   console.log(data.data.name);
+   * });
+   */
+  get(url: string, params: Citibike.QueryParams | null, callback: (data: any) => void): this;
 
-    /**
-     * `getStations()` for the full response. See the other overload for details.
-     *
-     * @param callback Called once with a `StationsResult` or an `ErrorResult`.
-     * @returns The client, for chaining.
-     */
-    getStations(callback: (data: Citibike.StationsResult | Citibike.ErrorResult) => void): this;
+  /**
+   * `getStations()` for the full response. See the other overload for details.
+   *
+   * @param callback Called once with a `StationsResult` or an `ErrorResult`.
+   * @returns The client, for chaining.
+   */
+  getStations(callback: (data: Citibike.StationsResult | Citibike.ErrorResult) => void): this;
 
-    /**
-     * Citi Bike station data in the shape 2.x returned. 2.x-compatible; new code
-     * should use {@link Citibike#stations}.
-     *
-     * Joins the GBFS `station_information` and `station_status` feeds into the
-     * `{ ok, meta, results, activeStations, totalStations, lastUpdate }` envelope.
-     * Station `id` is the same number 2.x reported, and `nearbyStations` is back:
-     * the old API is gone, so the library works it out from the coordinates.
-     * Stations present in `station_status` but missing from `station_information`
-     * are left out of the full response.
-     *
-     * Throws synchronously if `callback` is not a function.
-     *
-     * @method getStations
-     * @param {Object}      [params]              Pass `null` or omit for the full response.
-     * @param {Boolean}     [params.updateOnly]   If true, only `station_status` is fetched and each
-     *                                            station has just the live availability fields.
-     * @param {Function}    callback              Called once with a {@link StationsResult} or an {@link ErrorResult}.
-     * @returns {Citibike} The client, for chaining.
-     * @example
-     * citibike.getStations(null, function (data) {
-     *   if (!data.ok) return console.error(data.error);
-     *   console.log(data.activeStations + ' of ' + data.totalStations + ' stations active');
-     * });
-     * @example
-     * // Live availability only: one request, no names or coordinates.
-     * citibike.getStations({ updateOnly: true }, function (data) {
-     *   if (data.ok) console.log(data.results[0].availableBikes);
-     * });
-     */
-    getStations(params: Citibike.GetStationsParams | null, callback: (data: Citibike.StationsResult | Citibike.ErrorResult) => void): this;
+  /**
+   * Citi Bike station data in the shape 2.x returned. 2.x-compatible; new code
+   * should use {@link Citibike#stations}.
+   *
+   * Joins the GBFS `station_information` and `station_status` feeds into the
+   * `{ ok, meta, results, activeStations, totalStations, lastUpdate }` envelope.
+   * Station `id` is the same number 2.x reported, and `nearbyStations` is back:
+   * the old API is gone, so the library works it out from the coordinates.
+   * Stations present in `station_status` but missing from `station_information`
+   * are left out of the full response.
+   *
+   * Throws synchronously if `callback` is not a function.
+   *
+   * @method getStations
+   * @param {Object}      [params]              Pass `null` or omit for the full response.
+   * @param {Boolean}     [params.updateOnly]   If true, only `station_status` is fetched and each
+   *                                            station has just the live availability fields.
+   * @param {Function}    callback              Called once with a {@link StationsResult} or an {@link ErrorResult}.
+   * @returns {Citibike} The client, for chaining.
+   * @example
+   * citibike.getStations(null, function (data) {
+   *   if (!data.ok) return console.error(data.error);
+   *   console.log(data.activeStations + ' of ' + data.totalStations + ' stations active');
+   * });
+   * @example
+   * // Live availability only: one request, no names or coordinates.
+   * citibike.getStations({ updateOnly: true }, function (data) {
+   *   if (data.ok) console.log(data.results[0].availableBikes);
+   * });
+   */
+  getStations(
+    params: Citibike.GetStationsParams | null,
+    callback: (data: Citibike.StationsResult | Citibike.ErrorResult) => void
+  ): this;
 
-    /**
-     * `getBranches()` without the ignored `params`. See the other overload for details.
-     *
-     * @deprecated Citi Bike no longer publishes this data and GBFS has no equivalent.
-     * @param callback Called once with an `ErrorResult`.
-     * @returns The client, for chaining.
-     */
-    getBranches(callback: (data: Citibike.ErrorResult) => void): this;
+  /**
+   * `getBranches()` without the ignored `params`. See the other overload for details.
+   *
+   * @deprecated Citi Bike no longer publishes this data and GBFS has no equivalent.
+   * @param callback Called once with an `ErrorResult`.
+   * @returns The client, for chaining.
+   */
+  getBranches(callback: (data: Citibike.ErrorResult) => void): this;
 
-    /**
-     * Citi Bank branch locations. No longer published by Citi Bike, so this makes
-     * no request and always calls back (asynchronously) with an {@link ErrorResult}.
-     * It is kept so code written for 2.x does not crash.
-     *
-     * @method getBranches
-     * @deprecated Citi Bike no longer publishes this data and GBFS has no equivalent.
-     * @param {Object}      [params]    Ignored.
-     * @param {Function}    callback    Called once with an {@link ErrorResult}.
-     * @returns {Citibike} The client, for chaining.
-     */
-    getBranches(params: object | null, callback: (data: Citibike.ErrorResult) => void): this;
+  /**
+   * Citi Bank branch locations. No longer published by Citi Bike, so this makes
+   * no request and always calls back (asynchronously) with an {@link ErrorResult}.
+   * It is kept so code written for 2.x does not crash.
+   *
+   * @method getBranches
+   * @deprecated Citi Bike no longer publishes this data and GBFS has no equivalent.
+   * @param {Object}      [params]    Ignored.
+   * @param {Function}    callback    Called once with an {@link ErrorResult}.
+   * @returns {Citibike} The client, for chaining.
+   */
+  getBranches(params: object | null, callback: (data: Citibike.ErrorResult) => void): this;
 
-    /**
-     * `getHelmets()` without the ignored `params`. See the other overload for details.
-     *
-     * @deprecated Citi Bike no longer publishes this data and GBFS has no equivalent.
-     * @param callback Called once with an `ErrorResult`.
-     * @returns The client, for chaining.
-     */
-    getHelmets(callback: (data: Citibike.ErrorResult) => void): this;
+  /**
+   * `getHelmets()` without the ignored `params`. See the other overload for details.
+   *
+   * @deprecated Citi Bike no longer publishes this data and GBFS has no equivalent.
+   * @param callback Called once with an `ErrorResult`.
+   * @returns The client, for chaining.
+   */
+  getHelmets(callback: (data: Citibike.ErrorResult) => void): this;
 
-    /**
-     * Helmet retailer locations. No longer published by Citi Bike, so this makes
-     * no request and always calls back (asynchronously) with an {@link ErrorResult}.
-     * It is kept so code written for 2.x does not crash.
-     *
-     * @method getHelmets
-     * @deprecated Citi Bike no longer publishes this data and GBFS has no equivalent.
-     * @param {Object}      [params]    Ignored.
-     * @param {Function}    callback    Called once with an {@link ErrorResult}.
-     * @returns {Citibike} The client, for chaining.
-     */
-    getHelmets(params: object | null, callback: (data: Citibike.ErrorResult) => void): this;
+  /**
+   * Helmet retailer locations. No longer published by Citi Bike, so this makes
+   * no request and always calls back (asynchronously) with an {@link ErrorResult}.
+   * It is kept so code written for 2.x does not crash.
+   *
+   * @method getHelmets
+   * @deprecated Citi Bike no longer publishes this data and GBFS has no equivalent.
+   * @param {Object}      [params]    Ignored.
+   * @param {Function}    callback    Called once with an {@link ErrorResult}.
+   * @returns {Citibike} The client, for chaining.
+   */
+  getHelmets(params: object | null, callback: (data: Citibike.ErrorResult) => void): this;
 }
 
 /**
@@ -303,50 +323,50 @@ interface Citibike {
  * without `new`, plus the named exports as properties.
  */
 interface CitibikeConstructor {
-    /**
-     * Client for Citi Bike's public GBFS feeds. Works with or without `new`.
-     * Every option is optional; options you pass override the defaults.
-     *
-     * The client has two sets of methods. The promise methods
-     * ({@link Citibike#stations}, {@link Citibike#station}, {@link Citibike#nearest}
-     * and {@link Citibike#feed}) are the 3.x API. The callback methods
-     * ({@link Citibike#getStations}, {@link Citibike#get}, {@link Citibike#getBranches}
-     * and {@link Citibike#getHelmets}) keep the 2.x signatures and result shapes,
-     * so code written for 2.x keeps working.
-     *
-     * @class Citibike
-     * @param {Options} [options] Client options.
-     * @example
-     * const Citibike = require('citibike');
-     * const citibike = new Citibike({
-     *   timeout: 5000,
-     *   headers: { 'User-Agent': 'my-app/1.0' }
-     * });
-     */
-    new (options?: Citibike.Options): Citibike;
+  /**
+   * Client for Citi Bike's public GBFS feeds. Works with or without `new`.
+   * Every option is optional; options you pass override the defaults.
+   *
+   * The client has two sets of methods. The promise methods
+   * ({@link Citibike#stations}, {@link Citibike#station}, {@link Citibike#nearest}
+   * and {@link Citibike#feed}) are the 3.x API. The callback methods
+   * ({@link Citibike#getStations}, {@link Citibike#get}, {@link Citibike#getBranches}
+   * and {@link Citibike#getHelmets}) keep the 2.x signatures and result shapes,
+   * so code written for 2.x keeps working.
+   *
+   * @class Citibike
+   * @param {Options} [options] Client options.
+   * @example
+   * const Citibike = require('citibike');
+   * const citibike = new Citibike({
+   *   timeout: 5000,
+   *   headers: { 'User-Agent': 'my-app/1.0' }
+   * });
+   */
+  new (options?: Citibike.Options): Citibike;
 
-    /**
-     * Client for Citi Bike's public GBFS feeds. The same as `new Citibike(options)`.
-     * Every option is optional; options you pass override the defaults.
-     */
-    (options?: Citibike.Options): Citibike;
+  /**
+   * Client for Citi Bike's public GBFS feeds. The same as `new Citibike(options)`.
+   * Every option is optional; options you pass override the defaults.
+   */
+  (options?: Citibike.Options): Citibike;
 
-    readonly prototype: Citibike;
+  readonly prototype: Citibike;
 
-    /** The client again, for `const { Citibike } = require("citibike")` and `import { Citibike } from "citibike"`. */
-    Citibike: CitibikeConstructor;
+  /** The client again, for `const { Citibike } = require("citibike")` and `import { Citibike } from "citibike"`. */
+  Citibike: CitibikeConstructor;
 
-    /** What every promise method rejects with. */
-    CitibikeError: typeof CitibikeError;
+  /** What every promise method rejects with. */
+  CitibikeError: typeof CitibikeError;
 
-    /**
-     * Straight-line (great-circle) distance between two points, in meters.
-     * Throws a `TypeError` unless both points have numeric coordinates in range.
-     */
-    distance( a: Citibike.Point, b: Citibike.Point ): number;
+  /**
+   * Straight-line (great-circle) distance between two points, in meters.
+   * Throws a `TypeError` unless both points have numeric coordinates in range.
+   */
+  distance(a: Citibike.Point, b: Citibike.Point): number;
 
-    /** The client again, for `import Citibike from "citibike"`. */
-    default: CitibikeConstructor;
+  /** The client again, for `import Citibike from "citibike"`. */
+  default: CitibikeConstructor;
 }
 
 // Names for the two declarations above that the namespace below can refer to.
@@ -356,345 +376,345 @@ type CitibikeErrorInstance = CitibikeError;
 
 /** The public types, reachable as `Citibike.Station`, `Citibike.Options` and so on. */
 namespace Citibike {
-    /** A client instance. The same type as the top-level `Citibike`. */
-    export type Citibike = CitibikeClient;
+  /** A client instance. The same type as the top-level `Citibike`. */
+  export type Citibike = CitibikeClient;
 
-    /** What every promise method rejects with. An instance of the `CitibikeError` class. */
-    export type CitibikeError = CitibikeErrorInstance;
+  /** What every promise method rejects with. An instance of the `CitibikeError` class. */
+  export type CitibikeError = CitibikeErrorInstance;
+
+  /**
+   * `ETIMEDOUT`: the request took longer than `options.timeout`.
+   * `EABORTED`: the `signal` you passed was aborted.
+   * `ENETWORK`: the connection failed, or closed before the response finished.
+   * `EHTTP`: the server answered with a non-2xx status.
+   * `EPARSE`: the response was not valid JSON.
+   * `EPAYLOAD`: valid JSON, but not shaped like the feed that was asked for.
+   */
+  export type ErrorCode = 'ETIMEDOUT' | 'EABORTED' | 'ENETWORK' | 'EHTTP' | 'EPARSE' | 'EPAYLOAD';
+
+  /**
+   * Client options. Pass any of these to `new Citibike(options)`.
+   * Every field is optional.
+   */
+  export interface Options {
+    /**
+     * Base URL for feeds and for paths that start with `/`.
+     * Lyft hosts the same feeds at `https://gbfs.lyft.com/gbfs/1.1/bkn/en`.
+     * @default "https://gbfs.citibikenyc.com/gbfs/en"
+     */
+    restBase?: string;
 
     /**
-     * `ETIMEDOUT`: the request took longer than `options.timeout`.
-     * `EABORTED`: the `signal` you passed was aborted.
-     * `ENETWORK`: the connection failed, or closed before the response finished.
-     * `EHTTP`: the server answered with a non-2xx status.
-     * `EPARSE`: the response was not valid JSON.
-     * `EPAYLOAD`: valid JSON, but not shaped like the feed that was asked for.
+     * Path of the station information feed, relative to `restBase`.
+     * @default "/station_information.json"
      */
-    export type ErrorCode = "ETIMEDOUT" | "EABORTED" | "ENETWORK" | "EHTTP" | "EPARSE" | "EPAYLOAD";
+    stationInformationURL?: string;
 
     /**
-     * Client options. Pass any of these to `new Citibike(options)`.
-     * Every field is optional.
+     * Path of the station status feed, relative to `restBase`.
+     * @default "/station_status.json"
      */
-    export interface Options {
-        /**
-         * Base URL for feeds and for paths that start with `/`.
-         * Lyft hosts the same feeds at `https://gbfs.lyft.com/gbfs/1.1/bkn/en`.
-         * @default "https://gbfs.citibikenyc.com/gbfs/en"
-         */
-        restBase?: string;
-
-        /**
-         * Path of the station information feed, relative to `restBase`.
-         * @default "/station_information.json"
-         */
-        stationInformationURL?: string;
-
-        /**
-         * Path of the station status feed, relative to `restBase`.
-         * @default "/station_status.json"
-         */
-        stationStatusURL?: string;
-
-        /**
-         * How long one request may take, in milliseconds, from start to the end of the body.
-         * `0` turns the timeout off.
-         * @default 10000
-         */
-        timeout?: number;
-
-        /**
-         * Keep each feed in memory for as long as its own `ttl` says.
-         * `false` fetches on every call.
-         * @default true
-         */
-        cache?: boolean;
-
-        /** A `fetch` implementation to use instead of the global one, for proxies, retries or tests. */
-        fetch?: typeof fetch;
-
-        /**
-         * Extra request headers. Merged over the defaults
-         * (`Accept: application/json` and `User-Agent: node-citibike/<version>`).
-         */
-        headers?: { [header: string]: string };
-
-        /**
-         * Stored on `client.options.apiKey` but not sent anywhere.
-         * Kept for code written against 2.x.
-         * @default null
-         */
-        apiKey?: string | null;
-    }
+    stationStatusURL?: string;
 
     /**
-     * `client.options` and `client.defaults` after defaults are applied.
-     * `defaults` is the built-in set. `options` is that set merged with
-     * what was passed to the constructor.
+     * How long one request may take, in milliseconds, from start to the end of the body.
+     * `0` turns the timeout off.
+     * @default 10000
      */
-    export interface ResolvedOptions {
-        restBase: string;
-        stationInformationURL: string;
-        stationStatusURL: string;
-        timeout: number;
-        cache: boolean;
-        headers: { [header: string]: string };
-        apiKey: string | null;
-        fetch?: typeof fetch;
-    }
-
-    /** Per-call options accepted by every promise method. */
-    export interface RequestOptions {
-        /** Abort the call. The promise rejects with a `CitibikeError` whose `code` is `"EABORTED"`. */
-        signal?: AbortSignal;
-
-        /**
-         * Skip the cache and fetch the feeds again.
-         * @default false
-         */
-        fresh?: boolean;
-    }
-
-    /** Options for `nearest()`. */
-    export interface NearestOptions extends RequestOptions {
-        /**
-         * The most stations to return.
-         * @default 5
-         */
-        limit?: number;
-
-        /** Leave out stations further away than this many meters. */
-        radius?: number;
-
-        /** Only stations that can hand one out (or, for `"docks"`, take a bike back) right now. */
-        available?: "bikes" | "ebikes" | "docks";
-    }
-
-    /** A coordinate. The GBFS spelling `{ lat, lon }` is accepted too. */
-    export type Point = { latitude: number; longitude: number } | { lat: number; lon: number };
-
-    /** One station, as returned by `stations()`, `station()` and `nearest()`. */
-    export interface Station {
-        /** GBFS `station_id`. */
-        id: string;
-
-        /** The numeric id 2.x used, or `null` if the feed has none for this station. */
-        legacyId: number | null;
-
-        /** Station name, for example `"W 52 St & 11 Ave"`. */
-        name: string;
-
-        /** Short station code, for example `"6926.01"`. */
-        shortName: string | null;
-
-        /** Latitude in decimal degrees. */
-        latitude: number;
-
-        /** Longitude in decimal degrees. */
-        longitude: number;
-
-        /** Total docks at the station. */
-        capacity: number | null;
-
-        /** GBFS `region_id`. Look it up in the `system_regions` feed. */
-        regionId: string | null;
-
-        /** Bikes ready to rent, including e-bikes. */
-        bikesAvailable: number;
-
-        /** E-bikes ready to rent. */
-        ebikesAvailable: number;
-
-        /** `bikesAvailable` minus `ebikesAvailable`. */
-        classicBikesAvailable: number;
-
-        /** Empty docks that accept a return. */
-        docksAvailable: number;
-
-        /** Bikes at the station that cannot be rented. */
-        bikesDisabled: number;
-
-        /** Docks that are out of service. */
-        docksDisabled: number;
-
-        /** The station is on the street. */
-        isInstalled: boolean;
-
-        /** The station is letting bikes out. */
-        isRenting: boolean;
-
-        /** The station is taking bikes back. */
-        isReturning: boolean;
-
-        /** When the station last reported, as a Unix timestamp in seconds. */
-        lastReported: number | null;
-    }
-
-    /** A `Station` with its distance from the point passed to `nearest()`. */
-    export interface NearbyStation extends Station {
-        /** Straight-line distance from the point, in meters. */
-        distance: number;
-    }
-
-    /** A GBFS feed, exactly as served. */
-    export interface Feed<T extends object = { [field: string]: unknown }> {
-        /** When the feed was last updated, as a Unix timestamp in seconds. */
-        last_updated: number;
-
-        /** How many seconds the feed stays current. */
-        ttl: number;
-
-        /** GBFS version, when the feed says. */
-        version?: string;
-
-        data: T;
-    }
-
-    /** One entry of the `station_information` feed. Fields this library does not read are `unknown`. */
-    export interface GbfsStationInformation {
-        station_id: string;
-        name: string;
-        short_name?: string;
-        lat: number;
-        lon: number;
-        region_id?: string;
-        capacity?: number;
-        [field: string]: unknown;
-    }
-
-    /** One entry of the `station_status` feed. Fields this library does not read are `unknown`. */
-    export interface GbfsStationStatus {
-        station_id: string;
-        legacy_id?: string;
-        num_bikes_available: number;
-        num_ebikes_available?: number;
-        num_bikes_disabled?: number;
-        num_docks_available: number;
-        num_docks_disabled?: number;
-        is_installed: boolean | number;
-        is_renting: boolean | number;
-        is_returning: boolean | number;
-        last_reported: number;
-        [field: string]: unknown;
-    }
-
-    /** Query string parameters appended by `get()`. */
-    export interface QueryParams {
-        [key: string]: string | number | boolean | null | undefined;
-    }
-
-    /** Argument to `getStations()`. Only `updateOnly` is read. */
-    export interface GetStationsParams {
-        /**
-         * If true, only `station_status` is fetched and each station has just
-         * the live availability fields (no name or coordinates).
-         */
-        updateOnly?: boolean;
-    }
+    timeout?: number;
 
     /**
-     * One station in a `StationsResult`, in the shape 2.x used. The first seven
-     * fields are always present. The rest come from `station_information` and
-     * are missing when you call `getStations({ updateOnly: true })`.
+     * Keep each feed in memory for as long as its own `ttl` says.
+     * `false` fetches on every call.
+     * @default true
      */
-    export interface LegacyStation {
-        /**
-         * The numeric station id 2.x reported. Falls back to the GBFS `station_id`
-         * string for a station the feed gives no legacy id.
-         */
-        id: number | string;
+    cache?: boolean;
 
-        /** GBFS `station_id`. */
-        stationId: string;
-
-        /** `"Active"` if the station is installed and renting, otherwise `"Not In Service"`. */
-        status: "Active" | "Not In Service";
-
-        /** Bikes ready to rent, including e-bikes. */
-        availableBikes: number;
-
-        /** E-bikes ready to rent. `0` if the feed does not say. */
-        availableEbikes: number;
-
-        /** Empty docks. */
-        availableDocks: number;
-
-        /** When the station last reported, as a Unix timestamp in seconds. */
-        lastReported: number;
-
-        /** Station name, for example `"W 52 St & 11 Ave"`. */
-        label?: string;
-
-        /** Short station code. */
-        shortName?: string;
-
-        /** Latitude in decimal degrees. */
-        latitude?: number;
-
-        /** Longitude in decimal degrees. */
-        longitude?: number;
-
-        /** Total docks at the station. */
-        capacity?: number;
-
-        /** Street address, or `""` when the feed has none. */
-        stationAddress?: string;
-
-        /** The five closest stations, nearest first. */
-        nearbyStations?: NearbyLegacyStation[];
-    }
-
-    /** One entry of a `LegacyStation`'s `nearbyStations`. */
-    export interface NearbyLegacyStation {
-        /** The neighbour's `id`, as in `LegacyStation`. */
-        id: number | string;
-
-        /** Straight-line distance in miles, as 2.x reported it. */
-        distance: number;
-    }
-
-    /** What `getStations` passes to its callback on success. */
-    export interface StationsResult {
-        /** Always `true`. */
-        ok: true;
-
-        /** Always `[]`. Kept for 2.x compatibility. */
-        meta: never[];
-
-        /** The stations. */
-        results: LegacyStation[];
-
-        /** How many stations in `results` have `status: "Active"`. */
-        activeStations: number;
-
-        /** `results.length`. */
-        totalStations: number;
-
-        /** The `station_status` feed's `last_updated`, as a Unix timestamp in seconds. */
-        lastUpdate: number;
-    }
+    /** A `fetch` implementation to use instead of the global one, for proxies, retries or tests. */
+    fetch?: typeof fetch;
 
     /**
-     * What every callback method passes to its callback when something goes wrong:
-     * network error, timeout, non-2xx status, invalid JSON, an unexpected
-     * payload, or a discontinued method. Check `data.ok` first.
+     * Extra request headers. Merged over the defaults
+     * (`Accept: application/json` and `User-Agent: node-citibike/<version>`).
      */
-    export interface ErrorResult {
-        /** Always `false`. */
-        ok: false;
+    headers?: { [header: string]: string };
 
-        /** Always `[]`. */
-        meta: never[];
+    /**
+     * Stored on `client.options.apiKey` but not sent anywhere.
+     * Kept for code written against 2.x.
+     * @default null
+     */
+    apiKey?: string | null;
+  }
 
-        /** Always `[]`. */
-        results: never[];
+  /**
+   * `client.options` and `client.defaults` after defaults are applied.
+   * `defaults` is the built-in set. `options` is that set merged with
+   * what was passed to the constructor.
+   */
+  export interface ResolvedOptions {
+    restBase: string;
+    stationInformationURL: string;
+    stationStatusURL: string;
+    timeout: number;
+    cache: boolean;
+    headers: { [header: string]: string };
+    apiKey: string | null;
+    fetch?: typeof fetch;
+  }
 
-        /** What went wrong. */
-        error: string;
+  /** Per-call options accepted by every promise method. */
+  export interface RequestOptions {
+    /** Abort the call. The promise rejects with a `CitibikeError` whose `code` is `"EABORTED"`. */
+    signal?: AbortSignal;
 
-        /** The matching `CitibikeError` code, or `"EDISCONTINUED"` for a discontinued method. */
-        code?: ErrorCode | "EDISCONTINUED";
-    }
+    /**
+     * Skip the cache and fetch the feeds again.
+     * @default false
+     */
+    fresh?: boolean;
+  }
+
+  /** Options for `nearest()`. */
+  export interface NearestOptions extends RequestOptions {
+    /**
+     * The most stations to return.
+     * @default 5
+     */
+    limit?: number;
+
+    /** Leave out stations further away than this many meters. */
+    radius?: number;
+
+    /** Only stations that can hand one out (or, for `"docks"`, take a bike back) right now. */
+    available?: 'bikes' | 'ebikes' | 'docks';
+  }
+
+  /** A coordinate. The GBFS spelling `{ lat, lon }` is accepted too. */
+  export type Point = { latitude: number; longitude: number } | { lat: number; lon: number };
+
+  /** One station, as returned by `stations()`, `station()` and `nearest()`. */
+  export interface Station {
+    /** GBFS `station_id`. */
+    id: string;
+
+    /** The numeric id 2.x used, or `null` if the feed has none for this station. */
+    legacyId: number | null;
+
+    /** Station name, for example `"W 52 St & 11 Ave"`. */
+    name: string;
+
+    /** Short station code, for example `"6926.01"`. */
+    shortName: string | null;
+
+    /** Latitude in decimal degrees. */
+    latitude: number;
+
+    /** Longitude in decimal degrees. */
+    longitude: number;
+
+    /** Total docks at the station. */
+    capacity: number | null;
+
+    /** GBFS `region_id`. Look it up in the `system_regions` feed. */
+    regionId: string | null;
+
+    /** Bikes ready to rent, including e-bikes. */
+    bikesAvailable: number;
+
+    /** E-bikes ready to rent. */
+    ebikesAvailable: number;
+
+    /** `bikesAvailable` minus `ebikesAvailable`. */
+    classicBikesAvailable: number;
+
+    /** Empty docks that accept a return. */
+    docksAvailable: number;
+
+    /** Bikes at the station that cannot be rented. */
+    bikesDisabled: number;
+
+    /** Docks that are out of service. */
+    docksDisabled: number;
+
+    /** The station is on the street. */
+    isInstalled: boolean;
+
+    /** The station is letting bikes out. */
+    isRenting: boolean;
+
+    /** The station is taking bikes back. */
+    isReturning: boolean;
+
+    /** When the station last reported, as a Unix timestamp in seconds. */
+    lastReported: number | null;
+  }
+
+  /** A `Station` with its distance from the point passed to `nearest()`. */
+  export interface NearbyStation extends Station {
+    /** Straight-line distance from the point, in meters. */
+    distance: number;
+  }
+
+  /** A GBFS feed, exactly as served. */
+  export interface Feed<T extends object = { [field: string]: unknown }> {
+    /** When the feed was last updated, as a Unix timestamp in seconds. */
+    last_updated: number;
+
+    /** How many seconds the feed stays current. */
+    ttl: number;
+
+    /** GBFS version, when the feed says. */
+    version?: string;
+
+    data: T;
+  }
+
+  /** One entry of the `station_information` feed. Fields this library does not read are `unknown`. */
+  export interface GbfsStationInformation {
+    station_id: string;
+    name: string;
+    short_name?: string;
+    lat: number;
+    lon: number;
+    region_id?: string;
+    capacity?: number;
+    [field: string]: unknown;
+  }
+
+  /** One entry of the `station_status` feed. Fields this library does not read are `unknown`. */
+  export interface GbfsStationStatus {
+    station_id: string;
+    legacy_id?: string;
+    num_bikes_available: number;
+    num_ebikes_available?: number;
+    num_bikes_disabled?: number;
+    num_docks_available: number;
+    num_docks_disabled?: number;
+    is_installed: boolean | number;
+    is_renting: boolean | number;
+    is_returning: boolean | number;
+    last_reported: number;
+    [field: string]: unknown;
+  }
+
+  /** Query string parameters appended by `get()`. */
+  export interface QueryParams {
+    [key: string]: string | number | boolean | null | undefined;
+  }
+
+  /** Argument to `getStations()`. Only `updateOnly` is read. */
+  export interface GetStationsParams {
+    /**
+     * If true, only `station_status` is fetched and each station has just
+     * the live availability fields (no name or coordinates).
+     */
+    updateOnly?: boolean;
+  }
+
+  /**
+   * One station in a `StationsResult`, in the shape 2.x used. The first seven
+   * fields are always present. The rest come from `station_information` and
+   * are missing when you call `getStations({ updateOnly: true })`.
+   */
+  export interface LegacyStation {
+    /**
+     * The numeric station id 2.x reported. Falls back to the GBFS `station_id`
+     * string for a station the feed gives no legacy id.
+     */
+    id: number | string;
+
+    /** GBFS `station_id`. */
+    stationId: string;
+
+    /** `"Active"` if the station is installed and renting, otherwise `"Not In Service"`. */
+    status: 'Active' | 'Not In Service';
+
+    /** Bikes ready to rent, including e-bikes. */
+    availableBikes: number;
+
+    /** E-bikes ready to rent. `0` if the feed does not say. */
+    availableEbikes: number;
+
+    /** Empty docks. */
+    availableDocks: number;
+
+    /** When the station last reported, as a Unix timestamp in seconds. */
+    lastReported: number;
+
+    /** Station name, for example `"W 52 St & 11 Ave"`. */
+    label?: string;
+
+    /** Short station code. */
+    shortName?: string;
+
+    /** Latitude in decimal degrees. */
+    latitude?: number;
+
+    /** Longitude in decimal degrees. */
+    longitude?: number;
+
+    /** Total docks at the station. */
+    capacity?: number;
+
+    /** Street address, or `""` when the feed has none. */
+    stationAddress?: string;
+
+    /** The five closest stations, nearest first. */
+    nearbyStations?: NearbyLegacyStation[];
+  }
+
+  /** One entry of a `LegacyStation`'s `nearbyStations`. */
+  export interface NearbyLegacyStation {
+    /** The neighbour's `id`, as in `LegacyStation`. */
+    id: number | string;
+
+    /** Straight-line distance in miles, as 2.x reported it. */
+    distance: number;
+  }
+
+  /** What `getStations` passes to its callback on success. */
+  export interface StationsResult {
+    /** Always `true`. */
+    ok: true;
+
+    /** Always `[]`. Kept for 2.x compatibility. */
+    meta: never[];
+
+    /** The stations. */
+    results: LegacyStation[];
+
+    /** How many stations in `results` have `status: "Active"`. */
+    activeStations: number;
+
+    /** `results.length`. */
+    totalStations: number;
+
+    /** The `station_status` feed's `last_updated`, as a Unix timestamp in seconds. */
+    lastUpdate: number;
+  }
+
+  /**
+   * What every callback method passes to its callback when something goes wrong:
+   * network error, timeout, non-2xx status, invalid JSON, an unexpected
+   * payload, or a discontinued method. Check `data.ok` first.
+   */
+  export interface ErrorResult {
+    /** Always `false`. */
+    ok: false;
+
+    /** Always `[]`. */
+    meta: never[];
+
+    /** Always `[]`. */
+    results: never[];
+
+    /** What went wrong. */
+    error: string;
+
+    /** The matching `CitibikeError` code, or `"EDISCONTINUED"` for a discontinued method. */
+    code?: ErrorCode | 'EDISCONTINUED';
+  }
 }
 
 type StationInformationFeed = Citibike.Feed<{ stations: Citibike.GbfsStationInformation[] }>;
@@ -707,50 +727,52 @@ type StationStatusFeed = Citibike.Feed<{ stations: Citibike.GbfsStationStatus[] 
  * @private
  */
 interface Client extends Citibike {
-    readonly _cache: Map<string, { value: Citibike.Feed<object>; expires: number }>;
-    readonly _pending: Map<string, Promise<Citibike.Feed<object>>>;
-    readonly _generation: { value: number };
-    readonly _applied: Map<string, number>;
+  readonly _cache: Map<string, { value: Citibike.Feed<object>; expires: number }>;
+  readonly _pending: Map<string, Promise<Citibike.Feed<object>>>;
+  readonly _generation: { value: number };
+  readonly _applied: Map<string, number>;
 }
 
 // Callable and constructable. TypeScript has no single type for both, so the
 // implementation is checked as a function and asserted at this boundary.
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-const Citibike: CitibikeConstructor = function( this: Client | undefined, options?: Citibike.Options ): Citibike | void {
-    if (!(this instanceof Citibike))
-        return new Citibike(options);
+const Citibike: CitibikeConstructor = function (
+  this: Client | undefined,
+  options?: Citibike.Options
+): Citibike | void {
+  if (!(this instanceof Citibike)) return new Citibike(options);
 
-    // Default Client Options
-    this.defaults = {
-        apiKey: null,
+  // Default Client Options
+  this.defaults = {
+    apiKey: null,
 
-        headers: {
-            'Accept': 'application/json',
-            'User-Agent': 'node-citibike/' + pkg.version
-        },
+    headers: {
+      Accept: 'application/json',
+      'User-Agent': 'node-citibike/' + pkg.version
+    },
 
-        timeout:               10000,
-        cache:                 true,
+    timeout: 10000,
+    cache: true,
 
-        restBase:              'https://gbfs.citibikenyc.com/gbfs/en',
-        stationInformationURL: '/station_information.json',
-        stationStatusURL:      '/station_status.json'
-    };
+    restBase: 'https://gbfs.citibikenyc.com/gbfs/en',
+    stationInformationURL: '/station_information.json',
+    stationStatusURL: '/station_status.json'
+  };
 
-    options = options || {};
-    this.options = Object.assign({}, this.defaults, options, {
-        headers: Object.assign({}, this.defaults.headers, options.headers)
-    });
+  options = options || {};
+  this.options = Object.assign({}, this.defaults, options, {
+    headers: Object.assign({}, this.defaults.headers, options.headers)
+  });
 
-    // Feed cache and in-flight requests, both keyed by URL. Not enumerable, so
-    // logging or serialising a client shows only `defaults` and `options`.
-    Object.defineProperty(this, '_cache', { value: new Map() });
-    Object.defineProperty(this, '_pending', { value: new Map() });
-    // Bumped by clearCache(), so a request started before it can't refill the cache.
-    Object.defineProperty(this, '_generation', { value: { value: 0 } });
-    // Per URL, the sequence number of the newest request whose answer was
-    // stored (or that emptied the entry), so an older one can't overwrite it.
-    Object.defineProperty(this, '_applied', { value: new Map() });
+  // Feed cache and in-flight requests, both keyed by URL. Not enumerable, so
+  // logging or serialising a client shows only `defaults` and `options`.
+  Object.defineProperty(this, '_cache', { value: new Map() });
+  Object.defineProperty(this, '_pending', { value: new Map() });
+  // Bumped by clearCache(), so a request started before it can't refill the cache.
+  Object.defineProperty(this, '_generation', { value: { value: 0 } });
+  // Per URL, the sequence number of the newest request whose answer was
+  // stored (or that emptied the entry), so an older one can't overwrite it.
+  Object.defineProperty(this, '_applied', { value: new Map() });
 } as unknown as CitibikeConstructor;
 
 /**
@@ -760,10 +782,10 @@ const Citibike: CitibikeConstructor = function( this: Client | undefined, option
  *
  * @private
  */
-function timeoutMs( value: unknown ): number {
-    const ms = Number(value);
-    if (!(ms > 0) || ms === Infinity) return 0;
-    return Math.min(Math.floor(ms), 4294967295);
+function timeoutMs(value: unknown): number {
+  const ms = Number(value);
+  if (!(ms > 0) || ms === Infinity) return 0;
+  return Math.min(Math.floor(ms), 4294967295);
 }
 
 /**
@@ -772,13 +794,18 @@ function timeoutMs( value: unknown ): number {
  * @private
  * @param {String|Error} error Description of what went wrong, or the error itself.
  */
-function failure( error: unknown ): Citibike.ErrorResult {
-    // Callback envelopes stringify whatever was thrown, including the string "undefined".
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-    const e = error as { message?: unknown; code?: Citibike.ErrorResult['code'] } | null | undefined;
-    const result: Citibike.ErrorResult = { ok: false, meta: [], results: [], error: String(e && e.message || error) };
-    if (e && e.code) result.code = e.code;
-    return result;
+function failure(error: unknown): Citibike.ErrorResult {
+  // Callback envelopes stringify whatever was thrown, including the string "undefined".
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  const e = error as { message?: unknown; code?: Citibike.ErrorResult['code'] } | null | undefined;
+  const result: Citibike.ErrorResult = {
+    ok: false,
+    meta: [],
+    results: [],
+    error: String((e && e.message) || error)
+  };
+  if (e && e.code) result.code = e.code;
+  return result;
 }
 
 /**
@@ -788,14 +815,18 @@ function failure( error: unknown ): Citibike.ErrorResult {
  *
  * @private
  */
-function deliver<T>( promise: Promise<T>, callback: ( data: T | Citibike.ErrorResult ) => void ): void {
-    // The chain is discarded: these methods report through the callback, and
-    // the callback runs in its own microtask so a throw stays uncaught.
-    void promise.then(function( data ): T | Citibike.ErrorResult { return data; }, failure).then(function( data ) {
-        queueMicrotask(function() {
-            // oxlint-disable-next-line promise/no-callback-in-promise
-            callback(data);
-        });
+function deliver<T>(promise: Promise<T>, callback: (data: T | Citibike.ErrorResult) => void): void {
+  // The chain is discarded: these methods report through the callback, and
+  // the callback runs in its own microtask so a throw stays uncaught.
+  void promise
+    .then(function (data): T | Citibike.ErrorResult {
+      return data;
+    }, failure)
+    .then(function (data) {
+      queueMicrotask(function () {
+        // oxlint-disable-next-line promise/no-callback-in-promise
+        callback(data);
+      });
     });
 }
 
@@ -804,8 +835,8 @@ function deliver<T>( promise: Promise<T>, callback: ( data: T | Citibike.ErrorRe
  *
  * @private
  */
-function resolveURL( client: Citibike, url: string ): string {
-    return url.charAt(0) == '/' ? client.options.restBase + url : url;
+function resolveURL(client: Citibike, url: string): string {
+  return url.charAt(0) == '/' ? client.options.restBase + url : url;
 }
 
 /**
@@ -813,24 +844,36 @@ function resolveURL( client: Citibike, url: string ): string {
  *
  * @private
  */
-function abortedError( url: string, signal: AbortSignal ): CitibikeError {
-    return new CitibikeError('EABORTED', 'Request to ' + url + ' was aborted', { url: url, cause: signal.reason });
+function abortedError(url: string, signal: AbortSignal): CitibikeError {
+  return new CitibikeError('EABORTED', 'Request to ' + url + ' was aborted', {
+    url: url,
+    cause: signal.reason
+  });
 }
 
-function withSignal<T>( promise: Promise<T>, signal: AbortSignal | undefined, url: string ): Promise<T> {
-    if (!signal) return promise;
-    const abortSignal = signal;
-    return new Promise(function( resolve, reject ) {
-        function onAbort() { reject(abortedError(url, abortSignal)); }
-        abortSignal.addEventListener('abort', onAbort, { once: true });
-        promise.then(function( value ) {
-            abortSignal.removeEventListener('abort', onAbort);
-            return resolve(value);
-        }, function( error ) {
-            abortSignal.removeEventListener('abort', onAbort);
-            return reject(error);
-        });
-    });
+function withSignal<T>(
+  promise: Promise<T>,
+  signal: AbortSignal | undefined,
+  url: string
+): Promise<T> {
+  if (!signal) return promise;
+  const abortSignal = signal;
+  return new Promise(function (resolve, reject) {
+    function onAbort() {
+      reject(abortedError(url, abortSignal));
+    }
+    abortSignal.addEventListener('abort', onAbort, { once: true });
+    promise.then(
+      function (value) {
+        abortSignal.removeEventListener('abort', onAbort);
+        return resolve(value);
+      },
+      function (error) {
+        abortSignal.removeEventListener('abort', onAbort);
+        return reject(error);
+      }
+    );
+  });
 }
 
 /**
@@ -840,51 +883,63 @@ function withSignal<T>( promise: Promise<T>, signal: AbortSignal | undefined, ur
  * @param {Citibike} client The client whose options apply.
  * @param {String}   url    Absolute URL.
  */
-async function request( client: Citibike, url: string ): Promise<unknown> {
-    const timeout = timeoutMs(client.options.timeout)
-      , timer = timeout > 0 ? AbortSignal.timeout(timeout) : undefined
-      , doFetch = client.options.fetch || globalThis.fetch;
-    let res: Response
-      , body: string;
+async function request(client: Citibike, url: string): Promise<unknown> {
+  const timeout = timeoutMs(client.options.timeout),
+    timer = timeout > 0 ? AbortSignal.timeout(timeout) : undefined,
+    doFetch = client.options.fetch || globalThis.fetch;
+  let res: Response, body: string;
 
-    function transportError( error: unknown, duringBody: boolean ) {
-        if (timer && timer.aborted) {
-            return new CitibikeError('ETIMEDOUT', 'Request timed out after ' + timeout + 'ms', { url: url, cause: error });
-        }
-        if (duringBody) {
-            return new CitibikeError('ENETWORK', 'Connection closed before response from ' + url + ' finished', { url: url, cause: error });
-        }
-        // fetch() reports "fetch failed" and keeps the useful part in `cause`.
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-        const e = error as { message?: string; cause?: { message?: string } } | null | undefined;
-        // oxlint-disable-next-line typescript/no-base-to-string
-        const message = e && e.cause && e.cause.message || e && e.message || String(e);
-        return new CitibikeError('ENETWORK', message, { url: url, cause: error });
+  function transportError(error: unknown, duringBody: boolean) {
+    if (timer && timer.aborted) {
+      return new CitibikeError('ETIMEDOUT', 'Request timed out after ' + timeout + 'ms', {
+        url: url,
+        cause: error
+      });
     }
+    if (duringBody) {
+      return new CitibikeError(
+        'ENETWORK',
+        'Connection closed before response from ' + url + ' finished',
+        { url: url, cause: error }
+      );
+    }
+    // fetch() reports "fetch failed" and keeps the useful part in `cause`.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    const e = error as { message?: string; cause?: { message?: string } } | null | undefined;
+    // oxlint-disable-next-line typescript/no-base-to-string
+    const message = (e && e.cause && e.cause.message) || (e && e.message) || String(e);
+    return new CitibikeError('ENETWORK', message, { url: url, cause: error });
+  }
 
-    try {
-        res = await doFetch(url, { headers: client.options.headers, signal: timer });
-    } catch (e) {
-        throw transportError(e, false);
-    }
+  try {
+    res = await doFetch(url, { headers: client.options.headers, signal: timer });
+  } catch (e) {
+    throw transportError(e, false);
+  }
 
-    try {
-        body = await res.text();
-    } catch (e) {
-        throw transportError(e, true);
-    }
+  try {
+    body = await res.text();
+  } catch (e) {
+    throw transportError(e, true);
+  }
 
-    if (!res.ok) {
-        throw new CitibikeError('EHTTP', 'HTTP ' + res.status + ' from ' + url, { url: url, status: res.status });
-    }
+  if (!res.ok) {
+    throw new CitibikeError('EHTTP', 'HTTP ' + res.status + ' from ' + url, {
+      url: url,
+      status: res.status
+    });
+  }
 
-    try {
-        return JSON.parse(body);
-    } catch (e) {
-        // JSON.parse throws a SyntaxError. The text is part of the public error.
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-        throw new CitibikeError('EPARSE', 'Invalid JSON from ' + url + ': ' + (e as Error).message, { url: url, cause: e });
-    }
+  try {
+    return JSON.parse(body);
+  } catch (e) {
+    // JSON.parse throws a SyntaxError. The text is part of the public error.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    throw new CitibikeError('EPARSE', 'Invalid JSON from ' + url + ': ' + (e as Error).message, {
+      url: url,
+      cause: e
+    });
+  }
 }
 
 /**
@@ -892,10 +947,10 @@ async function request( client: Citibike, url: string ): Promise<unknown> {
  *
  * @private
  */
-function isFeed( body: unknown ): body is Citibike.Feed<object> {
-    if (!body || typeof body !== 'object' || !('data' in body)) return false;
-    const data = body.data;
-    return !!data && typeof data === 'object';
+function isFeed(body: unknown): body is Citibike.Feed<object> {
+  if (!body || typeof body !== 'object' || !('data' in body)) return false;
+  const data = body.data;
+  return !!data && typeof data === 'object';
 }
 
 /**
@@ -904,9 +959,9 @@ function isFeed( body: unknown ): body is Citibike.Feed<object> {
  *
  * @private
  */
-function asFeed<T extends object>( feed: Citibike.Feed<object> ): Citibike.Feed<T> {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-    return feed as Citibike.Feed<T>;
+function asFeed<T extends object>(feed: Citibike.Feed<object>): Citibike.Feed<T> {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  return feed as Citibike.Feed<T>;
 }
 
 /**
@@ -930,55 +985,63 @@ let requestSequence = 0;
  * @param {String}   name      Feed name, used in error messages.
  * @param {Object}   [options] `{ signal, fresh }`.
  */
-function fetchFeed<T extends object>( client: Client, url: string, name: string, options?: Citibike.RequestOptions ): Promise<Citibike.Feed<T>> {
-    const signal = options && options.signal
-      , fresh = Boolean(options && options.fresh)
-      , useCache = client.options.cache
-      , hit = useCache && !fresh ? client._cache.get(url) : null
-      , generation = client._generation.value;
+function fetchFeed<T extends object>(
+  client: Client,
+  url: string,
+  name: string,
+  options?: Citibike.RequestOptions
+): Promise<Citibike.Feed<T>> {
+  const signal = options && options.signal,
+    fresh = Boolean(options && options.fresh),
+    useCache = client.options.cache,
+    hit = useCache && !fresh ? client._cache.get(url) : null,
+    generation = client._generation.value;
 
-    if (signal && signal.aborted) return Promise.reject(abortedError(url, signal));
-    if (hit && hit.expires > Date.now()) return withSignal(Promise.resolve(asFeed<T>(hit.value)), signal, url);
+  if (signal && signal.aborted) return Promise.reject(abortedError(url, signal));
+  if (hit && hit.expires > Date.now())
+    return withSignal(Promise.resolve(asFeed<T>(hit.value)), signal, url);
 
-    // `fresh` opts out of the shared request too: joining one already in
-    // flight returned the data it was asked to skip.
-    let pending = fresh ? undefined : client._pending.get(url);
-    if (!pending) {
-        const sequence = ++requestSequence;
-        const started: Promise<Citibike.Feed<object>> = request(client, url).then(function( body ): Citibike.Feed<object> {
-            if (!isFeed(body)) {
-                throw new CitibikeError('EPAYLOAD', 'Unexpected ' + name + ' payload', { url: url });
-            }
-            // `ttl` comes from the publisher. Only a finite number is used:
-            // comparing an object with 0 converts it to a primitive, which can
-            // throw, and JSON.parse reads 1e400 as Infinity.
-            const ttl = typeof body.ttl === 'number' && Number.isFinite(body.ttl) ? body.ttl : 0;
-            // A request that was in flight when clearCache() ran must not
-            // put its older answer back.
-            if (generation !== client._generation.value) {
-                return body;
-            }
-            // Nor may one that a newer request (a `fresh` call that started
-            // later) has already answered: it would bring back older data.
-            const applied = client._applied.get(url);
-            if (applied !== undefined && applied > sequence) {
-                return body;
-            }
-            client._applied.set(url, sequence);
-            if (useCache && ttl > 0) {
-                client._cache.set(url, { value: body, expires: Date.now() + ttl * 1000 });
-            } else {
-                client._cache.delete(url);
-            }
-            return body;
-        }).finally(function() {
-            if (client._pending.get(url) === started) client._pending.delete(url);
-        });
-        if (!fresh) client._pending.set(url, started);
-        pending = started;
-    }
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- in-flight request for this same URL
-    return withSignal(pending as Promise<Citibike.Feed<T>>, signal, url);
+  // `fresh` opts out of the shared request too: joining one already in
+  // flight returned the data it was asked to skip.
+  let pending = fresh ? undefined : client._pending.get(url);
+  if (!pending) {
+    const sequence = ++requestSequence;
+    const started: Promise<Citibike.Feed<object>> = request(client, url)
+      .then(function (body): Citibike.Feed<object> {
+        if (!isFeed(body)) {
+          throw new CitibikeError('EPAYLOAD', 'Unexpected ' + name + ' payload', { url: url });
+        }
+        // `ttl` comes from the publisher. Only a finite number is used:
+        // comparing an object with 0 converts it to a primitive, which can
+        // throw, and JSON.parse reads 1e400 as Infinity.
+        const ttl = typeof body.ttl === 'number' && Number.isFinite(body.ttl) ? body.ttl : 0;
+        // A request that was in flight when clearCache() ran must not
+        // put its older answer back.
+        if (generation !== client._generation.value) {
+          return body;
+        }
+        // Nor may one that a newer request (a `fresh` call that started
+        // later) has already answered: it would bring back older data.
+        const applied = client._applied.get(url);
+        if (applied !== undefined && applied > sequence) {
+          return body;
+        }
+        client._applied.set(url, sequence);
+        if (useCache && ttl > 0) {
+          client._cache.set(url, { value: body, expires: Date.now() + ttl * 1000 });
+        } else {
+          client._cache.delete(url);
+        }
+        return body;
+      })
+      .finally(function () {
+        if (client._pending.get(url) === started) client._pending.delete(url);
+      });
+    if (!fresh) client._pending.set(url, started);
+    pending = started;
+  }
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- in-flight request for this same URL
+  return withSignal(pending as Promise<Citibike.Feed<T>>, signal, url);
 }
 
 /**
@@ -986,26 +1049,45 @@ function fetchFeed<T extends object>( client: Client, url: string, name: string,
  *
  * @private
  */
-function fetchStationFeed( client: Client, name: 'station_information', options?: Citibike.RequestOptions ): Promise<StationInformationFeed>;
-function fetchStationFeed( client: Client, name: 'station_status', options?: Citibike.RequestOptions ): Promise<StationStatusFeed>;
-function fetchStationFeed( client: Client, name: 'station_information' | 'station_status', options?: Citibike.RequestOptions ): Promise<StationInformationFeed | StationStatusFeed>;
-function fetchStationFeed( client: Client, name: 'station_information' | 'station_status', options?: Citibike.RequestOptions ): Promise<StationInformationFeed | StationStatusFeed> {
-    const path = name === 'station_status' ? client.options.stationStatusURL : client.options.stationInformationURL
-      , url = resolveURL(client, path);
-    return fetchFeed<{ stations: unknown }>(client, url, name, options).then(function( feed ) {
-        // A null or non-object entry used to surface as a TypeError from the join
-        // ("reading 'station_id'"), not the documented EPAYLOAD.
-        if (!Array.isArray(feed.data.stations) || !feed.data.stations.every(isPlainEntry)) {
-            throw new CitibikeError('EPAYLOAD', 'Unexpected ' + name + ' payload', { url: url });
-        }
-        // Field types are the GBFS trust boundary: the entry checks are what we can do here.
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-        return feed as StationInformationFeed | StationStatusFeed;
-    });
+function fetchStationFeed(
+  client: Client,
+  name: 'station_information',
+  options?: Citibike.RequestOptions
+): Promise<StationInformationFeed>;
+function fetchStationFeed(
+  client: Client,
+  name: 'station_status',
+  options?: Citibike.RequestOptions
+): Promise<StationStatusFeed>;
+function fetchStationFeed(
+  client: Client,
+  name: 'station_information' | 'station_status',
+  options?: Citibike.RequestOptions
+): Promise<StationInformationFeed | StationStatusFeed>;
+function fetchStationFeed(
+  client: Client,
+  name: 'station_information' | 'station_status',
+  options?: Citibike.RequestOptions
+): Promise<StationInformationFeed | StationStatusFeed> {
+  const path =
+      name === 'station_status'
+        ? client.options.stationStatusURL
+        : client.options.stationInformationURL,
+    url = resolveURL(client, path);
+  return fetchFeed<{ stations: unknown }>(client, url, name, options).then(function (feed) {
+    // A null or non-object entry used to surface as a TypeError from the join
+    // ("reading 'station_id'"), not the documented EPAYLOAD.
+    if (!Array.isArray(feed.data.stations) || !feed.data.stations.every(isPlainEntry)) {
+      throw new CitibikeError('EPAYLOAD', 'Unexpected ' + name + ' payload', { url: url });
+    }
+    // Field types are the GBFS trust boundary: the entry checks are what we can do here.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    return feed as StationInformationFeed | StationStatusFeed;
+  });
 }
 
-function isPlainEntry( entry: unknown ): boolean {
-    return entry !== null && typeof entry === 'object' && !Array.isArray(entry);
+function isPlainEntry(entry: unknown): boolean {
+  return entry !== null && typeof entry === 'object' && !Array.isArray(entry);
 }
 
 /**
@@ -1013,13 +1095,14 @@ function isPlainEntry( entry: unknown ): boolean {
  *
  * @private
  */
-function haversine( lat1: number, lon1: number, lat2: number, lon2: number ): number {
-    const rad = Math.PI / 180
-      , dLat = (lat2 - lat1) * rad
-      , dLon = (lon2 - lon1) * rad
-      , a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-            Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
-    return 2 * EARTH_RADIUS_M * Math.asin(Math.min(1, Math.sqrt(a)));
+function haversine(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const rad = Math.PI / 180,
+    dLat = (lat2 - lat1) * rad,
+    dLon = (lon2 - lon1) * rad,
+    a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return 2 * EARTH_RADIUS_M * Math.asin(Math.min(1, Math.sqrt(a)));
 }
 
 /**
@@ -1028,16 +1111,25 @@ function haversine( lat1: number, lon1: number, lat2: number, lon2: number ): nu
  *
  * @private
  */
-function coordinates( point: Citibike.Point, what: string ): { latitude: number; longitude: number } {
-    // Callers without types can pass anything, so every field is looked up defensively.
-    const p = point as { latitude?: unknown; longitude?: unknown; lat?: unknown; lon?: unknown } | null | undefined;
-    const lat = p && (p.latitude != null ? p.latitude : p.lat)
-      , lon = p && (p.longitude != null ? p.longitude : p.lon);
-    if (typeof lat !== 'number' || typeof lon !== 'number' || !isFinite(lat) || !isFinite(lon) ||
-        Math.abs(lat) > 90 || Math.abs(lon) > 180) {
-        throw new TypeError(what + ' must be { latitude, longitude } with numbers in range');
-    }
-    return { latitude: lat, longitude: lon };
+function coordinates(point: Citibike.Point, what: string): { latitude: number; longitude: number } {
+  // Callers without types can pass anything, so every field is looked up defensively.
+  const p = point as
+    | { latitude?: unknown; longitude?: unknown; lat?: unknown; lon?: unknown }
+    | null
+    | undefined;
+  const lat = p && (p.latitude != null ? p.latitude : p.lat),
+    lon = p && (p.longitude != null ? p.longitude : p.lon);
+  if (
+    typeof lat !== 'number' ||
+    typeof lon !== 'number' ||
+    !isFinite(lat) ||
+    !isFinite(lon) ||
+    Math.abs(lat) > 90 ||
+    Math.abs(lon) > 180
+  ) {
+    throw new TypeError(what + ' must be { latitude, longitude } with numbers in range');
+  }
+  return { latitude: lat, longitude: lon };
 }
 
 /**
@@ -1048,9 +1140,15 @@ function coordinates( point: Citibike.Point, what: string ): { latitude: number;
  *
  * @private
  */
-function hasCoordinates( lat: unknown, lon: unknown ): boolean {
-    return typeof lat === 'number' && typeof lon === 'number' && Number.isFinite(lat) && Number.isFinite(lon) &&
-        Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
+function hasCoordinates(lat: unknown, lon: unknown): boolean {
+  return (
+    typeof lat === 'number' &&
+    typeof lon === 'number' &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lon) &&
+    Math.abs(lat) <= 90 &&
+    Math.abs(lon) <= 180
+  );
 }
 
 /**
@@ -1058,11 +1156,13 @@ function hasCoordinates( lat: unknown, lon: unknown ): boolean {
  *
  * @private
  */
-function legacyId( st: Citibike.GbfsStationStatus ): number | null {
-    // Only a string or number is converted: String() on an object from the
-    // feed such as {"toString":0} throws.
-    const id: unknown = st && st.legacy_id;
-    return (typeof id === 'string' || typeof id === 'number') && /^\d+$/.test(String(id)) ? Number(id) : null;
+function legacyId(st: Citibike.GbfsStationStatus): number | null {
+  // Only a string or number is converted: String() on an object from the
+  // feed such as {"toString":0} throws.
+  const id: unknown = st && st.legacy_id;
+  return (typeof id === 'string' || typeof id === 'number') && /^\d+$/.test(String(id))
+    ? Number(id)
+    : null;
 }
 
 /**
@@ -1072,8 +1172,8 @@ function legacyId( st: Citibike.GbfsStationStatus ): number | null {
  *
  * @private
  */
-function count( value: unknown ): number {
-    return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+function count(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
 }
 
 /**
@@ -1082,180 +1182,214 @@ function count( value: unknown ): number {
  *
  * @private
  */
-function joinStations( info: StationInformationFeed, status: StationStatusFeed ): Citibike.Station[] {
-    const statusById = new Map<string, Citibike.GbfsStationStatus>();
-    status.data.stations.forEach(function( st ) { statusById.set(st.station_id, st); });
+function joinStations(info: StationInformationFeed, status: StationStatusFeed): Citibike.Station[] {
+  const statusById = new Map<string, Citibike.GbfsStationStatus>();
+  status.data.stations.forEach(function (st) {
+    statusById.set(st.station_id, st);
+  });
 
-    const stations: Citibike.Station[] = [];
-    info.data.stations.forEach(function( meta ) {
-        const st = statusById.get(meta.station_id);
-        if (!st) return; // no live status (yet) for this station
-        const bikes = count(st.num_bikes_available)
-          , ebikes = count(st.num_ebikes_available);
-        stations.push({
-            id: meta.station_id,
-            legacyId: legacyId(st),
-            name: meta.name,
-            shortName: meta.short_name != null ? meta.short_name : null,
-            latitude: meta.lat,
-            longitude: meta.lon,
-            capacity: meta.capacity != null ? meta.capacity : null,
-            regionId: meta.region_id != null ? meta.region_id : null,
-            bikesAvailable: bikes,
-            ebikesAvailable: ebikes,
-            classicBikesAvailable: Math.max(0, bikes - ebikes),
-            docksAvailable: count(st.num_docks_available),
-            bikesDisabled: count(st.num_bikes_disabled),
-            docksDisabled: count(st.num_docks_disabled),
-            isInstalled: !!st.is_installed,
-            isRenting: !!st.is_renting,
-            isReturning: !!st.is_returning,
-            lastReported: st.last_reported != null ? st.last_reported : null
-        });
+  const stations: Citibike.Station[] = [];
+  info.data.stations.forEach(function (meta) {
+    const st = statusById.get(meta.station_id);
+    if (!st) return; // no live status (yet) for this station
+    const bikes = count(st.num_bikes_available),
+      ebikes = count(st.num_ebikes_available);
+    stations.push({
+      id: meta.station_id,
+      legacyId: legacyId(st),
+      name: meta.name,
+      shortName: meta.short_name != null ? meta.short_name : null,
+      latitude: meta.lat,
+      longitude: meta.lon,
+      capacity: meta.capacity != null ? meta.capacity : null,
+      regionId: meta.region_id != null ? meta.region_id : null,
+      bikesAvailable: bikes,
+      ebikesAvailable: ebikes,
+      classicBikesAvailable: Math.max(0, bikes - ebikes),
+      docksAvailable: count(st.num_docks_available),
+      bikesDisabled: count(st.num_bikes_disabled),
+      docksDisabled: count(st.num_docks_disabled),
+      isInstalled: !!st.is_installed,
+      isRenting: !!st.is_renting,
+      isReturning: !!st.is_returning,
+      lastReported: st.last_reported != null ? st.last_reported : null
     });
-    return stations;
+  });
+  return stations;
 }
 
 // The public methods are documented on the `Citibike` interface above.
 
-Citibike.prototype.stations = function( this: Client, options?: Citibike.RequestOptions ) {
-    return Promise.all([
-        fetchStationFeed(this, 'station_information', options),
-        fetchStationFeed(this, 'station_status', options)
-    ]).then(function( feeds ) {
-        return joinStations(feeds[0], feeds[1]);
-    });
-}
+Citibike.prototype.stations = function (this: Client, options?: Citibike.RequestOptions) {
+  return Promise.all([
+    fetchStationFeed(this, 'station_information', options),
+    fetchStationFeed(this, 'station_status', options)
+  ]).then(function (feeds) {
+    return joinStations(feeds[0], feeds[1]);
+  });
+};
 
-Citibike.prototype.station = function( this: Client, id: string | number, options?: Citibike.RequestOptions ) {
-    const wanted = String(id);
-    return this.stations(options).then(function( stations ) {
-        for (let i = 0; i < stations.length; i++) {
-            const s = stations[i];
-            if (s.id === wanted || s.shortName === wanted || (s.legacyId !== null && String(s.legacyId) === wanted)) return s;
-        }
-        return null;
-    });
-}
-
-Citibike.prototype.nearest = function( this: Client, point: Citibike.Point, options?: Citibike.NearestOptions ) {
-    let origin: { latitude: number; longitude: number }
-      , limit: number
-      , radius: number
-      , available: Citibike.NearestOptions['available'];
-    try {
-        origin = coordinates(point, 'point');
-        options = options || {};
-        limit = options.limit == null ? NEARBY_COUNT : options.limit;
-        radius = options.radius == null ? Infinity : options.radius;
-        available = options.available;
-        if (!Number.isInteger(limit) || limit < 1) throw new TypeError('options.limit must be a positive integer');
-        if (typeof radius !== 'number' || !(radius >= 0)) throw new TypeError('options.radius must be a number of meters');
-        if (available != null && ['bikes', 'ebikes', 'docks'].indexOf(available) === -1) {
-            throw new TypeError('options.available must be "bikes", "ebikes" or "docks"');
-        }
-    } catch (e) {
-        return Promise.reject(e);
-    }
-
-    return this.stations(options).then(function( stations ) {
-        return stations.filter(function( s ) {
-            if (!hasCoordinates(s.latitude, s.longitude)) return false;
-            if (available === 'bikes') return s.isInstalled && s.isRenting && s.bikesAvailable > 0;
-            if (available === 'ebikes') return s.isInstalled && s.isRenting && s.ebikesAvailable > 0;
-            if (available === 'docks') return s.isInstalled && s.isReturning && s.docksAvailable > 0;
-            return true;
-        }).map(function( s ): Citibike.NearbyStation {
-            return Object.assign({}, s, {
-                distance: haversine(origin.latitude, origin.longitude, s.latitude, s.longitude)
-            });
-        }).filter(function( s ) {
-            return s.distance <= radius;
-        }).toSorted(function( a, b ) {
-            return a.distance - b.distance;
-        }).slice(0, limit);
-    });
-}
-
-Citibike.prototype.feed = function<T extends object>( this: Client, name: string, options?: Citibike.RequestOptions ): Promise<Citibike.Feed<T>> {
-    if (typeof name !== 'string' || name === '') {
-        return Promise.reject(new TypeError('feed name must be a non-empty string'));
-    }
-    if (name === 'station_information' || name === 'station_status') {
-        // The overloads name the feed; the implementation returns the caller's T.
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-        return fetchStationFeed(this, name, options) as Promise<Citibike.Feed<T>>;
-    }
-    const url = /^https?:/.test(name) ? name : resolveURL(this, name.charAt(0) === '/' ? name : '/' + name + '.json');
-    return fetchFeed<T>(this, url, name, options);
-}
-
-Citibike.prototype.clearCache = function( this: Client ) {
-    this._cache.clear();
-    this._pending.clear();
-    this._applied.clear();
-    this._generation.value += 1;
-    return this;
-}
-
-Citibike.prototype.get = function(
-    this: Client,
-    url: string,
-    params: Citibike.QueryParams | null | ( ( data: any ) => void ),
-    callback?: ( data: any ) => void
+Citibike.prototype.station = function (
+  this: Client,
+  id: string | number,
+  options?: Citibike.RequestOptions
 ) {
-    if (typeof params === 'function') {
-        callback = params;
-        params = null;
+  const wanted = String(id);
+  return this.stations(options).then(function (stations) {
+    for (let i = 0; i < stations.length; i++) {
+      const s = stations[i];
+      if (
+        s.id === wanted ||
+        s.shortName === wanted ||
+        (s.legacyId !== null && String(s.legacyId) === wanted)
+      )
+        return s;
     }
+    return null;
+  });
+};
 
-    if ( typeof callback !== 'function' ) {
-        throw new Error('ERROR: Invalid callback function.');
-    }
-
-    if (url == null) {
-        throw new Error('ERROR: Invalid URL called.');
-    }
-
-    url = resolveURL(this, url);
-
-    if (params != null && Object.keys(params).length > 0)
-        url = url + "?" + querystring.stringify(params);
-
-    deliver(request(this, url), callback);
-
-    return this;
-}
-
-Citibike.prototype.getStations = function(
-    this: Client,
-    params: Citibike.GetStationsParams | null | ( ( data: Citibike.StationsResult | Citibike.ErrorResult ) => void ),
-    callback?: ( data: Citibike.StationsResult | Citibike.ErrorResult ) => void
+Citibike.prototype.nearest = function (
+  this: Client,
+  point: Citibike.Point,
+  options?: Citibike.NearestOptions
 ) {
-    if (typeof params === 'function') {
-        callback = params;
-        params = null;
+  let origin: { latitude: number; longitude: number },
+    limit: number,
+    radius: number,
+    available: Citibike.NearestOptions['available'];
+  try {
+    origin = coordinates(point, 'point');
+    options = options || {};
+    limit = options.limit == null ? NEARBY_COUNT : options.limit;
+    radius = options.radius == null ? Infinity : options.radius;
+    available = options.available;
+    if (!Number.isInteger(limit) || limit < 1)
+      throw new TypeError('options.limit must be a positive integer');
+    if (typeof radius !== 'number' || !(radius >= 0))
+      throw new TypeError('options.radius must be a number of meters');
+    if (available != null && ['bikes', 'ebikes', 'docks'].indexOf(available) === -1) {
+      throw new TypeError('options.available must be "bikes", "ebikes" or "docks"');
     }
+  } catch (e) {
+    return Promise.reject(e);
+  }
 
-    if ( typeof callback !== 'function' ) {
-        throw new Error('ERROR: Invalid callback function.');
-    }
-
-    const updateOnly = !!(params && params.updateOnly)
-      , status = fetchStationFeed(this, 'station_status')
-      , info = updateOnly ? Promise.resolve(null) : fetchStationFeed(this, 'station_information');
-
-    // Both requests are in flight; a station_status failure is reported first.
-    info.catch(function() {});
-
-    deliver(status.then(function( statusFeed ) {
-        return info.then(function( infoFeed ) {
-            return buildStations(statusFeed, infoFeed);
+  return this.stations(options).then(function (stations) {
+    return stations
+      .filter(function (s) {
+        if (!hasCoordinates(s.latitude, s.longitude)) return false;
+        if (available === 'bikes') return s.isInstalled && s.isRenting && s.bikesAvailable > 0;
+        if (available === 'ebikes') return s.isInstalled && s.isRenting && s.ebikesAvailable > 0;
+        if (available === 'docks') return s.isInstalled && s.isReturning && s.docksAvailable > 0;
+        return true;
+      })
+      .map(function (s): Citibike.NearbyStation {
+        return Object.assign({}, s, {
+          distance: haversine(origin.latitude, origin.longitude, s.latitude, s.longitude)
         });
-    }), callback);
+      })
+      .filter(function (s) {
+        return s.distance <= radius;
+      })
+      .toSorted(function (a, b) {
+        return a.distance - b.distance;
+      })
+      .slice(0, limit);
+  });
+};
 
-    return this;
-}
+Citibike.prototype.feed = function <T extends object>(
+  this: Client,
+  name: string,
+  options?: Citibike.RequestOptions
+): Promise<Citibike.Feed<T>> {
+  if (typeof name !== 'string' || name === '') {
+    return Promise.reject(new TypeError('feed name must be a non-empty string'));
+  }
+  if (name === 'station_information' || name === 'station_status') {
+    // The overloads name the feed; the implementation returns the caller's T.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    return fetchStationFeed(this, name, options) as Promise<Citibike.Feed<T>>;
+  }
+  const url = /^https?:/.test(name)
+    ? name
+    : resolveURL(this, name.charAt(0) === '/' ? name : '/' + name + '.json');
+  return fetchFeed<T>(this, url, name, options);
+};
+
+Citibike.prototype.clearCache = function (this: Client) {
+  this._cache.clear();
+  this._pending.clear();
+  this._applied.clear();
+  this._generation.value += 1;
+  return this;
+};
+
+Citibike.prototype.get = function (
+  this: Client,
+  url: string,
+  params: Citibike.QueryParams | null | ((data: any) => void),
+  callback?: (data: any) => void
+) {
+  if (typeof params === 'function') {
+    callback = params;
+    params = null;
+  }
+
+  if (typeof callback !== 'function') {
+    throw new Error('ERROR: Invalid callback function.');
+  }
+
+  if (url == null) {
+    throw new Error('ERROR: Invalid URL called.');
+  }
+
+  url = resolveURL(this, url);
+
+  if (params != null && Object.keys(params).length > 0)
+    url = url + '?' + querystring.stringify(params);
+
+  deliver(request(this, url), callback);
+
+  return this;
+};
+
+Citibike.prototype.getStations = function (
+  this: Client,
+  params:
+    | Citibike.GetStationsParams
+    | null
+    | ((data: Citibike.StationsResult | Citibike.ErrorResult) => void),
+  callback?: (data: Citibike.StationsResult | Citibike.ErrorResult) => void
+) {
+  if (typeof params === 'function') {
+    callback = params;
+    params = null;
+  }
+
+  if (typeof callback !== 'function') {
+    throw new Error('ERROR: Invalid callback function.');
+  }
+
+  const updateOnly = !!(params && params.updateOnly),
+    status = fetchStationFeed(this, 'station_status'),
+    info = updateOnly ? Promise.resolve(null) : fetchStationFeed(this, 'station_information');
+
+  // Both requests are in flight; a station_status failure is reported first.
+  info.catch(function () {});
+
+  deliver(
+    status.then(function (statusFeed) {
+      return info.then(function (infoFeed) {
+        return buildStations(statusFeed, infoFeed);
+      });
+    }),
+    callback
+  );
+
+  return this;
+};
 
 /**
  * Maps GBFS station feeds onto the 2.x station result shape.
@@ -1264,54 +1398,59 @@ Citibike.prototype.getStations = function(
  * @param {Object} status  Parsed station_status feed.
  * @param {Object} info    Parsed station_information feed, or null for updateOnly.
  */
-function buildStations( status: StationStatusFeed, info: StationInformationFeed | null ): Citibike.StationsResult {
-    // A Map: ids like "toString" or "__proto__" found Object.prototype members.
-    const infoById = new Map<string, Citibike.GbfsStationInformation>();
+function buildStations(
+  status: StationStatusFeed,
+  info: StationInformationFeed | null
+): Citibike.StationsResult {
+  // A Map: ids like "toString" or "__proto__" found Object.prototype members.
+  const infoById = new Map<string, Citibike.GbfsStationInformation>();
+  if (info) {
+    info.data.stations.forEach(function (s) {
+      infoById.set(s.station_id, s);
+    });
+  }
+
+  let active = 0;
+  const results: Citibike.LegacyStation[] = [];
+
+  status.data.stations.forEach(function (st) {
+    const isActive = !!st.is_installed && !!st.is_renting,
+      legacy = legacyId(st);
+    const station: Citibike.LegacyStation = {
+      id: legacy !== null ? legacy : st.station_id,
+      stationId: st.station_id,
+      status: isActive ? 'Active' : 'Not In Service',
+      availableBikes: st.num_bikes_available,
+      availableEbikes: st.num_ebikes_available || 0,
+      availableDocks: st.num_docks_available,
+      lastReported: st.last_reported
+    };
+
     if (info) {
-        info.data.stations.forEach(function( s ) { infoById.set(s.station_id, s); });
+      const meta = infoById.get(st.station_id);
+      if (!meta) return; // status for a station not (yet) in station_information
+      station.label = meta.name;
+      station.shortName = meta.short_name;
+      station.latitude = meta.lat;
+      station.longitude = meta.lon;
+      station.capacity = meta.capacity;
+      station.stationAddress = typeof meta.address === 'string' ? meta.address : '';
     }
 
-    let active = 0;
-    const results: Citibike.LegacyStation[] = [];
+    if (isActive) active++;
+    results.push(station);
+  });
 
-    status.data.stations.forEach(function( st ) {
-        const isActive = !!st.is_installed && !!st.is_renting
-          , legacy = legacyId(st);
-        const station: Citibike.LegacyStation = {
-            id: legacy !== null ? legacy : st.station_id,
-            stationId: st.station_id,
-            status: isActive ? 'Active' : 'Not In Service',
-            availableBikes: st.num_bikes_available,
-            availableEbikes: st.num_ebikes_available || 0,
-            availableDocks: st.num_docks_available,
-            lastReported: st.last_reported
-        };
+  if (info) addNearbyStations(results);
 
-        if (info) {
-            const meta = infoById.get(st.station_id);
-            if (!meta) return; // status for a station not (yet) in station_information
-            station.label = meta.name;
-            station.shortName = meta.short_name;
-            station.latitude = meta.lat;
-            station.longitude = meta.lon;
-            station.capacity = meta.capacity;
-            station.stationAddress = typeof meta.address === 'string' ? meta.address : '';
-        }
-
-        if (isActive) active++;
-        results.push(station);
-    });
-
-    if (info) addNearbyStations(results);
-
-    return {
-        ok: true,
-        meta: [],
-        results: results,
-        activeStations: active,
-        totalStations: results.length,
-        lastUpdate: status.last_updated
-    };
+  return {
+    ok: true,
+    meta: [],
+    results: results,
+    activeStations: active,
+    totalStations: results.length,
+    lastUpdate: status.last_updated
+  };
 }
 
 /**
@@ -1325,73 +1464,90 @@ function buildStations( status: StationStatusFeed, info: StationInformationFeed 
  * @private
  * @param {Object[]} stations 2.x-shaped stations; mutated in place.
  */
-function addNearbyStations( stations: Citibike.LegacyStation[] ): void {
-    type Located = Citibike.LegacyStation & { latitude: number; longitude: number };
+function addNearbyStations(stations: Citibike.LegacyStation[]): void {
+  type Located = Citibike.LegacyStation & { latitude: number; longitude: number };
 
-    const located = stations.filter(function( s ): s is Located {
-        s.nearbyStations = [];
-        // An infinite latitude used to walk past the end of the list (a
-        // TypeError that failed the whole call) and an infinite longitude
-        // gave neighbours a NaN distance.
-        return hasCoordinates(s.latitude, s.longitude);
-    }).toSorted(function( a, b ) {
-        return a.latitude - b.latitude;
+  const located = stations
+    .filter(function (s): s is Located {
+      s.nearbyStations = [];
+      // An infinite latitude used to walk past the end of the list (a
+      // TypeError that failed the whole call) and an infinite longitude
+      // gave neighbours a NaN distance.
+      return hasCoordinates(s.latitude, s.longitude);
+    })
+    .toSorted(function (a, b) {
+      return a.latitude - b.latitude;
     });
 
-    const metersPerDegree = EARTH_RADIUS_M * Math.PI / 180;
+  const metersPerDegree = (EARTH_RADIUS_M * Math.PI) / 180;
 
-    located.forEach(function( s, pos ) {
-        const best: { id: number | string; meters: number }[] = [];
-        let lo = pos - 1
-          , hi = pos + 1;
+  located.forEach(function (s, pos) {
+    const best: { id: number | string; meters: number }[] = [];
+    let lo = pos - 1,
+      hi = pos + 1;
 
-        while (lo >= 0 || hi < located.length) {
-            const gapLo = lo >= 0 ? s.latitude - located[lo].latitude : Infinity
-              , gapHi = hi < located.length ? located[hi].latitude - s.latitude : Infinity
-              , other = gapLo <= gapHi ? located[lo--] : located[hi++]
-              , gap = Math.min(gapLo, gapHi) * metersPerDegree;
+    while (lo >= 0 || hi < located.length) {
+      const gapLo = lo >= 0 ? s.latitude - located[lo].latitude : Infinity,
+        gapHi = hi < located.length ? located[hi].latitude - s.latitude : Infinity,
+        other = gapLo <= gapHi ? located[lo--] : located[hi++],
+        gap = Math.min(gapLo, gapHi) * metersPerDegree;
 
-            if (best.length === NEARBY_COUNT && gap > best[NEARBY_COUNT - 1].meters) break;
+      if (best.length === NEARBY_COUNT && gap > best[NEARBY_COUNT - 1].meters) break;
 
-            const meters = haversine(s.latitude, s.longitude, other.latitude, other.longitude);
-            let at = best.length;
-            while (at > 0 && best[at - 1].meters > meters) at--;
-            if (at < NEARBY_COUNT) {
-                best.splice(at, 0, { id: other.id, meters: meters });
-                if (best.length > NEARBY_COUNT) best.pop();
-            }
-        }
+      const meters = haversine(s.latitude, s.longitude, other.latitude, other.longitude);
+      let at = best.length;
+      while (at > 0 && best[at - 1].meters > meters) at--;
+      if (at < NEARBY_COUNT) {
+        best.splice(at, 0, { id: other.id, meters: meters });
+        if (best.length > NEARBY_COUNT) best.pop();
+      }
+    }
 
-        s.nearbyStations = best.map(function( n ) {
-            return { id: n.id, distance: n.meters / METERS_PER_MILE };
-        });
+    s.nearbyStations = best.map(function (n) {
+      return { id: n.id, distance: n.meters / METERS_PER_MILE };
     });
+  });
 }
 
-type DiscontinuedCallback = ( data: Citibike.ErrorResult ) => void;
+type DiscontinuedCallback = (data: Citibike.ErrorResult) => void;
 
-Citibike.prototype.getBranches = function( this: Client, params: object | null | DiscontinuedCallback, callback?: DiscontinuedCallback ) {
-    return discontinued(this, 'getBranches()', params, callback);
-}
+Citibike.prototype.getBranches = function (
+  this: Client,
+  params: object | null | DiscontinuedCallback,
+  callback?: DiscontinuedCallback
+) {
+  return discontinued(this, 'getBranches()', params, callback);
+};
 
-Citibike.prototype.getHelmets = function( this: Client, params: object | null | DiscontinuedCallback, callback?: DiscontinuedCallback ) {
-    return discontinued(this, 'getHelmets()', params, callback);
-}
+Citibike.prototype.getHelmets = function (
+  this: Client,
+  params: object | null | DiscontinuedCallback,
+  callback?: DiscontinuedCallback
+) {
+  return discontinued(this, 'getHelmets()', params, callback);
+};
 
 /** @private */
-function isDiscontinuedCallback( value: object | null | DiscontinuedCallback ): value is DiscontinuedCallback {
-    return typeof value === 'function';
+function isDiscontinuedCallback(
+  value: object | null | DiscontinuedCallback
+): value is DiscontinuedCallback {
+  return typeof value === 'function';
 }
 
-function discontinued( client: Client, name: string, params: object | null | DiscontinuedCallback, callback?: DiscontinuedCallback ): Client {
-    if (isDiscontinuedCallback(params)) callback = params;
-    if ( typeof callback !== 'function' ) {
-        throw new Error('ERROR: Invalid callback function.');
-    }
-    const result = failure(name + ' ' + DISCONTINUED);
-    result.code = 'EDISCONTINUED';
-    process.nextTick(callback, result);
-    return client;
+function discontinued(
+  client: Client,
+  name: string,
+  params: object | null | DiscontinuedCallback,
+  callback?: DiscontinuedCallback
+): Client {
+  if (isDiscontinuedCallback(params)) callback = params;
+  if (typeof callback !== 'function') {
+    throw new Error('ERROR: Invalid callback function.');
+  }
+  const result = failure(name + ' ' + DISCONTINUED);
+  result.code = 'EDISCONTINUED';
+  process.nextTick(callback, result);
+  return client;
 }
 
 /**
@@ -1402,10 +1558,10 @@ function discontinued( client: Client, name: string, params: object | null | Dis
  * @param {Object} a `{ latitude, longitude }`.
  * @param {Object} b `{ latitude, longitude }`.
  */
-function distance( a: Citibike.Point, b: Citibike.Point ): number {
-    const from = coordinates(a, 'a')
-      , to = coordinates(b, 'b');
-    return haversine(from.latitude, from.longitude, to.latitude, to.longitude);
+function distance(a: Citibike.Point, b: Citibike.Point): number {
+  const from = coordinates(a, 'a'),
+    to = coordinates(b, 'b');
+  return haversine(from.latitude, from.longitude, to.latitude, to.longitude);
 }
 
 /*

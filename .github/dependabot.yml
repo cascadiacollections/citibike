@@ -1,54 +1,54 @@
 version: 2
 updates:
-  - package-ecosystem: "npm"
-    directory: "/"
+  - package-ecosystem: 'npm'
+    directory: '/'
     schedule:
-      interval: "weekly"
+      interval: 'weekly'
     groups:
       npm:
-        patterns: ["*"]
+        patterns: ['*']
     commit-message:
-      prefix: "deps"
-      prefix-development: "chore"
+      prefix: 'deps'
+      prefix-development: 'chore'
     cooldown:
       default-days: 7
 
-  - package-ecosystem: "github-actions"
-    directory: "/"
+  - package-ecosystem: 'github-actions'
+    directory: '/'
     schedule:
-      interval: "weekly"
+      interval: 'weekly'
     groups:
       github-actions:
-        patterns: ["*"]
+        patterns: ['*']
     commit-message:
-      prefix: "ci"
+      prefix: 'ci'
     cooldown:
       default-days: 7
 
   # Dev container features (.devcontainer/devcontainer.json and its lock file).
-  - package-ecosystem: "devcontainers"
-    directory: "/"
+  - package-ecosystem: 'devcontainers'
+    directory: '/'
     schedule:
-      interval: "weekly"
+      interval: 'weekly'
     groups:
       devcontainers:
-        patterns: ["*"]
+        patterns: ['*']
     commit-message:
-      prefix: "chore"
+      prefix: 'chore'
     cooldown:
       default-days: 7
 
   # The dev container's base image and the Bun image, pinned by digest in
   # .devcontainer/Dockerfile. The devcontainers ecosystem above only updates
   # features, not images.
-  - package-ecosystem: "docker"
-    directory: "/.devcontainer"
+  - package-ecosystem: 'docker'
+    directory: '/.devcontainer'
     schedule:
-      interval: "weekly"
+      interval: 'weekly'
     groups:
       docker:
-        patterns: ["*"]
+        patterns: ['*']
     commit-message:
-      prefix: "chore"
+      prefix: 'chore'
     cooldown:
       default-days: 7
