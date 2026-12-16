@@ -91,6 +91,15 @@ The callback methods keep their 2.x signatures, and `getStations()` keeps its
 - Fix: `timeout` relied on `fetch` honouring its `signal`. A `fetch` option
   that ignored it never timed out, and every later call for the same feed
   joined the hung request. The timeout now applies whatever `fetch` does.
+- Fix: `getStations()` passed `num_bikes_available`, `num_ebikes_available`
+  and `num_docks_available` through as served, so a virtual station (no
+  `num_docks_available`, as GBFS 2.x allows) had `availableDocks: undefined`.
+  They now read as `stations()` reads them: `0` unless a finite number.
+- Fix: a `station_information` entry and a `station_status` entry that both
+  lacked a `station_id` (or had `null`) were joined as one station whose `id`
+  was `undefined`. Entries without an id are now left out of the join.
+- Fix: `get(url, params)` added a second `?` when `url` already had a query
+  string. It now appends the params with `&`.
 - Responses are requested with compression, which `fetch` handles itself.
 - Tests run against a local HTTP server with GBFS-shaped fixtures; no network access.
 - The source is now TypeScript (`src/citibike.ts`); `npm run build` compiles it to the

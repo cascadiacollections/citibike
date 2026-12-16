@@ -139,7 +139,10 @@ export async function handle(request, ctx, deps) {
   }
 
   if (method !== 'GET' && method !== 'HEAD') {
-    return jsonResponse({ ok: false, error: 'method not allowed' }, 405, 'no-store');
+    // RFC 9110 15.5.6: a 405 must say which methods are allowed.
+    const refused = jsonResponse({ ok: false, error: 'method not allowed' }, 405, 'no-store');
+    refused.headers.set('Allow', 'GET, HEAD, OPTIONS');
+    return refused;
   }
 
   if (!allowedPath(url.pathname)) {
