@@ -1233,12 +1233,14 @@ function count(value: unknown): number {
 function joinStations(info: StationInformationFeed, status: StationStatusFeed): Citibike.Station[] {
   const statusById = new Map<string, Citibike.GbfsStationStatus>();
   status.data.stations.forEach(function (st) {
-    statusById.set(st.station_id, st);
+    if (st.station_id != null) statusById.set(st.station_id, st);
   });
 
   const stations: Citibike.Station[] = [];
   info.data.stations.forEach(function (meta) {
-    const st = statusById.get(meta.station_id);
+    // An entry with no station_id is no station: two of them, one in each
+    // feed, used to be joined as if `undefined` were an id.
+    const st = meta.station_id != null ? statusById.get(meta.station_id) : undefined;
     if (!st) return; // no live status (yet) for this station
     const bikes = count(st.num_bikes_available),
       ebikes = count(st.num_ebikes_available);
@@ -1395,8 +1397,11 @@ Citibike.prototype.get = function (
 
   url = resolveURL(this, url);
 
-  if (params != null && Object.keys(params).length > 0)
-    url = url + '?' + querystring.stringify(params);
+  // A URL that already has a query string gets `&`, not a second `?`.
+  if (params != null && Object.keys(params).length > 0) {
+    const separator = url.indexOf('?') === -1 ? '?' : /[?&]$/.test(url) ? '' : '&';
+    url = url + separator + querystring.stringify(params);
+  }
 
   deliver(request(this, url), callback);
 
@@ -1454,7 +1459,7 @@ function buildStations(
   const infoById = new Map<string, Citibike.GbfsStationInformation>();
   if (info) {
     info.data.stations.forEach(function (s) {
-      infoById.set(s.station_id, s);
+      if (s.station_id != null) infoById.set(s.station_id, s);
     });
   }
 
@@ -1468,14 +1473,17 @@ function buildStations(
       id: legacy !== null ? legacy : st.station_id,
       stationId: st.station_id,
       status: isActive ? 'Active' : 'Not In Service',
-      availableBikes: st.num_bikes_available,
-      availableEbikes: st.num_ebikes_available || 0,
-      availableDocks: st.num_docks_available,
+      // Read like stations() reads them: a virtual station has no
+      // num_docks_available, and a count that is not a finite number
+      // (null, "2", an object) used to come through as is.
+      availableBikes: count(st.num_bikes_available),
+      availableEbikes: count(st.num_ebikes_available),
+      availableDocks: count(st.num_docks_available),
       lastReported: st.last_reported
     };
 
     if (info) {
-      const meta = infoById.get(st.station_id);
+      const meta = st.station_id != null ? infoById.get(st.station_id) : undefined;
       if (!meta) return; // status for a station not (yet) in station_information
       station.label = meta.name;
       station.shortName = meta.short_name;
