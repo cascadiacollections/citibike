@@ -100,6 +100,20 @@ The callback methods keep their 2.x signatures, and `getStations()` keeps its
   was `undefined`. Entries without an id are now left out of the join.
 - Fix: `get(url, params)` added a second `?` when `url` already had a query
   string. It now appends the params with `&`.
+- Fix: a 200 that was a feed but not a station feed (`{"ttl":3600,"data":{}}`,
+  or a `stations` list with a `null` in it) was cached for its `ttl`, so
+  `stations()`, `getStations()` and `feed('station_status')` failed with
+  `EPAYLOAD` for that long without asking the server again. It is no longer
+  cached.
+- Fix: a `station_id` written as a number in one feed and as a string in the
+  other dropped the station from the join, and a numeric id came out as a
+  number. Ids are now read as strings, so `Station.id` is always a string and
+  `station(72)` finds a station whose `station_id` is `72`.
+- Fix: the flags were read with `!!`, so `"false"` and `"0"` meant true and a
+  closed station counted as renting. Only `true` and `1` are true now, in the
+  library and in the Worker.
+- Fix: negative and fractional counts came through as served. Counts are now
+  whole numbers, and negative ones read as `0`, as the Worker already did.
 - Responses are requested with compression, which `fetch` handles itself.
 - Tests run against a local HTTP server with GBFS-shaped fixtures; no network access.
 - The source is now TypeScript (`src/citibike.ts`); `npm run build` compiles it to the
