@@ -30,6 +30,12 @@ function whole(value, max) {
   return Number.isFinite(n) ? Math.max(0, Math.min(Math.trunc(n), max)) : 0;
 }
 
+// A GBFS flag: true (2.x) or 1 (1.1). The strings "false" and "0" are
+// truthy, so `&&` marked a closed station as renting.
+function flag(value) {
+  return value === true || value === 1;
+}
+
 // A string or finite number. String() on an object can throw, and JSON
 // writes an infinite id (1e400) as null.
 function idOf(value) {
@@ -55,7 +61,7 @@ export function compactStatus(feed) {
       whole(st.num_bikes_available, COUNT_MAX),
       whole(st.num_ebikes_available, COUNT_MAX),
       whole(st.num_docks_available, COUNT_MAX),
-      st.is_installed && st.is_renting ? 1 : 0
+      flag(st.is_installed) && flag(st.is_renting) ? 1 : 0
     ]);
   }
 

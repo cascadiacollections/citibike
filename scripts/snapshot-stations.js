@@ -36,6 +36,15 @@ var LAT0 = 4060000; // 40.60000°
 var LON0 = -7410000; // -74.10000°
 var TARGET_BYTES = 150000;
 var MIN_STATIONS = 2000;
+var COUNT_MAX = 2147483647;
+
+// A whole count from 0 to 2^31 - 1, as the Worker writes them. `| 0` wrapped
+// a count past 2^31 - 1 to a negative number (3e9 became -1294967296).
+function whole(n) {
+  return typeof n === 'number' && Number.isFinite(n)
+    ? Math.max(0, Math.min(Math.trunc(n), COUNT_MAX))
+    : 0;
+}
 
 function cmpId(a, b) {
   var na = typeof a === 'number';
@@ -83,9 +92,9 @@ function buildRows(all) {
       s.name,
       Math.round(s.latitude * 1e5) - LAT0,
       Math.round(s.longitude * 1e5) - LON0,
-      s.bikesAvailable | 0,
-      s.ebikesAvailable | 0,
-      s.docksAvailable | 0,
+      whole(s.bikesAvailable),
+      whole(s.ebikesAvailable),
+      whole(s.docksAvailable),
       s.isInstalled && s.isRenting ? 1 : 0
     ]);
   });

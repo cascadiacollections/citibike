@@ -1126,6 +1126,11 @@ function fetchStationFeed(
     // A null or non-object entry used to surface as a TypeError from the join
     // ("reading 'station_id'"), not the documented EPAYLOAD.
     if (!Array.isArray(feed.data.stations) || !feed.data.stations.every(isPlainEntry)) {
+      // fetchFeed() cached the body before this check. Left there, one bad
+      // 200 (`{"ttl":3600,"data":{}}`) failed every call for the whole ttl
+      // without asking the server again.
+      const cached = client._cache.get(url);
+      if (cached && cached.value === feed) client._cache.delete(url);
       throw new CitibikeError('EPAYLOAD', 'Unexpected ' + name + ' payload', { url: url });
     }
     // Field types are the GBFS trust boundary: the entry checks are what we can do here.
@@ -1221,7 +1226,34 @@ function legacyId(st: Citibike.GbfsStationStatus): number | null {
  * @private
  */
 function count(value: unknown): number {
-  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+  // GBFS counts are non-negative integers. A negative or fractional one came
+  // through as is (the Worker already clamps them), and a bike count of -4
+  // made `classicBikesAvailable` and the 2.x `availableBikes` disagree.
+  return typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.trunc(value)) : 0;
+}
+
+/**
+ * A GBFS flag: `true` (2.x) or `1` (1.1). Anything else is false. `!!` read
+ * the strings `"false"` and `"0"` as true, so a closed station was listed as
+ * renting.
+ *
+ * @private
+ */
+function flag(value: unknown): boolean {
+  return value === true || value === 1;
+}
+
+/**
+ * A GBFS id as the string the join and the `Station` type use. Ids are
+ * strings in the spec, but a feed that writes `72` in one file and `"72"` in
+ * the other lost every station from the join, and `station("72")` never
+ * matched a numeric id. Anything other than a string or finite number is no id.
+ *
+ * @private
+ */
+function stationKey(value: unknown): string | null {
+  if (typeof value === 'string') return value;
+  return typeof value === 'number' && Number.isFinite(value) ? String(value) : null;
 }
 
 /**
@@ -1233,19 +1265,21 @@ function count(value: unknown): number {
 function joinStations(info: StationInformationFeed, status: StationStatusFeed): Citibike.Station[] {
   const statusById = new Map<string, Citibike.GbfsStationStatus>();
   status.data.stations.forEach(function (st) {
-    if (st.station_id != null) statusById.set(st.station_id, st);
+    const key = stationKey(st.station_id);
+    if (key !== null) statusById.set(key, st);
   });
 
   const stations: Citibike.Station[] = [];
   info.data.stations.forEach(function (meta) {
     // An entry with no station_id is no station: two of them, one in each
     // feed, used to be joined as if `undefined` were an id.
-    const st = meta.station_id != null ? statusById.get(meta.station_id) : undefined;
-    if (!st) return; // no live status (yet) for this station
+    const key = stationKey(meta.station_id);
+    const st = key !== null ? statusById.get(key) : undefined;
+    if (key === null || !st) return; // no live status (yet) for this station
     const bikes = count(st.num_bikes_available),
       ebikes = count(st.num_ebikes_available);
     stations.push({
-      id: meta.station_id,
+      id: key,
       legacyId: legacyId(st),
       name: meta.name,
       shortName: meta.short_name != null ? meta.short_name : null,
@@ -1259,9 +1293,9 @@ function joinStations(info: StationInformationFeed, status: StationStatusFeed): 
       docksAvailable: count(st.num_docks_available),
       bikesDisabled: count(st.num_bikes_disabled),
       docksDisabled: count(st.num_docks_disabled),
-      isInstalled: !!st.is_installed,
-      isRenting: !!st.is_renting,
-      isReturning: !!st.is_returning,
+      isInstalled: flag(st.is_installed),
+      isRenting: flag(st.is_renting),
+      isReturning: flag(st.is_returning),
       lastReported: st.last_reported != null ? st.last_reported : null
     });
   });
@@ -1459,7 +1493,8 @@ function buildStations(
   const infoById = new Map<string, Citibike.GbfsStationInformation>();
   if (info) {
     info.data.stations.forEach(function (s) {
-      if (s.station_id != null) infoById.set(s.station_id, s);
+      const key = stationKey(s.station_id);
+      if (key !== null) infoById.set(key, s);
     });
   }
 
@@ -1467,11 +1502,14 @@ function buildStations(
   const results: Citibike.LegacyStation[] = [];
 
   status.data.stations.forEach(function (st) {
-    const isActive = !!st.is_installed && !!st.is_renting,
-      legacy = legacyId(st);
+    const isActive = flag(st.is_installed) && flag(st.is_renting),
+      legacy = legacyId(st),
+      key = stationKey(st.station_id);
     const station: Citibike.LegacyStation = {
-      id: legacy !== null ? legacy : st.station_id,
-      stationId: st.station_id,
+      // A numeric station_id becomes its string, as in stations(). Anything
+      // that is no id at all is passed on as served, as before.
+      id: legacy !== null ? legacy : key !== null ? key : st.station_id,
+      stationId: key !== null ? key : st.station_id,
       status: isActive ? 'Active' : 'Not In Service',
       // Read like stations() reads them: a virtual station has no
       // num_docks_available, and a count that is not a finite number
@@ -1483,7 +1521,7 @@ function buildStations(
     };
 
     if (info) {
-      const meta = st.station_id != null ? infoById.get(st.station_id) : undefined;
+      const meta = key !== null ? infoById.get(key) : undefined;
       if (!meta) return; // status for a station not (yet) in station_information
       station.label = meta.name;
       station.shortName = meta.short_name;
