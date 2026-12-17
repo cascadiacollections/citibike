@@ -801,7 +801,14 @@ function definedOnly<T extends object>(options: T): Partial<T> {
  * @private
  */
 function timeoutMs(value: unknown): number {
-  const ms = Number(value);
+  let ms: number;
+  try {
+    ms = Number(value);
+  } catch {
+    // An object with no primitive value, or a Symbol: Number() throws, and
+    // every request rejected with that TypeError instead of running.
+    return 0;
+  }
   if (!(ms > 0) || ms === Infinity) return 0;
   return Math.min(Math.floor(ms), 4294967295);
 }
@@ -883,7 +890,8 @@ function withSignal<T>(
     function onAbort() {
       reject(abortedError(url, abortSignal));
     }
-    abortSignal.addEventListener('abort', onAbort, { once: true });
+    // The request is shared with other callers. Its handlers go on first,
+    // so nothing thrown below can leave its rejection unhandled.
     promise.then(
       function (value) {
         abortSignal.removeEventListener('abort', onAbort);
@@ -894,7 +902,25 @@ function withSignal<T>(
         return reject(error);
       }
     );
+    abortSignal.addEventListener('abort', onAbort, { once: true });
   });
+}
+
+/**
+ * Whether `signal` can be listened to. Anything else given as
+ * `options.signal`, such as `{}`, used to throw from inside the shared
+ * request's wrapper after the request had started, so a failing feed became
+ * an unhandled rejection, which ends a Node process.
+ *
+ * @private
+ */
+function isSignal(signal: unknown): signal is AbortSignal {
+  return (
+    signal !== null &&
+    typeof signal === 'object' &&
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- probing an unknown object
+    typeof (signal as { addEventListener?: unknown }).addEventListener === 'function'
+  );
 }
 
 /**
@@ -1045,6 +1071,9 @@ function fetchFeed<T extends object>(
     hit = useCache && !fresh ? client._cache.get(url) : null,
     generation = client._generation.value;
 
+  if (signal && !isSignal(signal)) {
+    return Promise.reject(new TypeError('options.signal must be an AbortSignal'));
+  }
   if (signal && signal.aborted) return Promise.reject(abortedError(url, signal));
   if (hit && hit.expires > Date.now())
     return withSignal(Promise.resolve(asFeed<T>(hit.value)), signal, url);
@@ -1257,6 +1286,29 @@ function stationKey(value: unknown): string | null {
 }
 
 /**
+ * `capacity` from `station_information`: a whole number of docks, or null
+ * when the feed has none it can be read as. A string such as `"39"`, a
+ * negative number or an object used to come through as served, so
+ * `Station.capacity` was not the `number | null` it is declared as.
+ *
+ * @private
+ */
+function capacityOf(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0
+    ? Math.trunc(value)
+    : null;
+}
+
+/**
+ * `last_reported`: a finite number of seconds, or null.
+ *
+ * @private
+ */
+function timestampOf(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+/**
  * Joins the two station feeds into {@link Station} objects, in
  * `station_information` order.
  *
@@ -1281,12 +1333,14 @@ function joinStations(info: StationInformationFeed, status: StationStatusFeed): 
     stations.push({
       id: key,
       legacyId: legacyId(st),
-      name: meta.name,
-      shortName: meta.short_name != null ? meta.short_name : null,
+      // Text fields read like ids: a string, or a finite number as its string.
+      // Anything else (an object, an array) is no value.
+      name: stationKey(meta.name) ?? '',
+      shortName: stationKey(meta.short_name),
       latitude: meta.lat,
       longitude: meta.lon,
-      capacity: meta.capacity != null ? meta.capacity : null,
-      regionId: meta.region_id != null ? meta.region_id : null,
+      capacity: capacityOf(meta.capacity),
+      regionId: stationKey(meta.region_id),
       bikesAvailable: bikes,
       ebikesAvailable: ebikes,
       classicBikesAvailable: Math.max(0, bikes - ebikes),
@@ -1296,7 +1350,7 @@ function joinStations(info: StationInformationFeed, status: StationStatusFeed): 
       isInstalled: flag(st.is_installed),
       isRenting: flag(st.is_renting),
       isReturning: flag(st.is_returning),
-      lastReported: st.last_reported != null ? st.last_reported : null
+      lastReported: timestampOf(st.last_reported)
     });
   });
   return stations;
@@ -1318,7 +1372,14 @@ Citibike.prototype.station = function (
   id: string | number,
   options?: Citibike.RequestOptions
 ) {
-  const wanted = String(id);
+  let wanted: string;
+  try {
+    wanted = String(id);
+  } catch {
+    // String() throws for an object with no usable toString, such as
+    // Object.create(null). A promise method rejects; it does not throw.
+    return Promise.reject(new TypeError('id must be a string or a number'));
+  }
   return this.stations(options).then(function (stations) {
     for (let i = 0; i < stations.length; i++) {
       const s = stations[i];
@@ -1396,7 +1457,8 @@ Citibike.prototype.feed = function <T extends object>(
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     return fetchStationFeed(this, name, options) as Promise<Citibike.Feed<T>>;
   }
-  const url = /^https?:/.test(name)
+  // URL schemes are case-insensitive: "HTTPS://..." is an absolute URL too.
+  const url = /^https?:/i.test(name)
     ? name
     : resolveURL(this, name.charAt(0) === '/' ? name : '/' + name + '.json');
   return fetchFeed<T>(this, url, name, options);
