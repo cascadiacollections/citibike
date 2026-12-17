@@ -114,6 +114,24 @@ The callback methods keep their 2.x signatures, and `getStations()` keeps its
   library and in the Worker.
 - Fix: negative and fractional counts came through as served. Counts are now
   whole numbers, and negative ones read as `0`, as the Worker already did.
+- Fix: `capacity`, `name`, `short_name`, `region_id` and `last_reported` came
+  through `stations()` as served, so `"capacity": "39"` or an object broke the
+  declared types. `capacity` is now a whole number or `null`, `lastReported` a
+  finite number or `null`, `shortName` and `regionId` a string or `null`
+  (a numeric one becomes its string), and `name` a string.
+- Fix: a `signal` that is not an `AbortSignal` (`{}`) threw inside the shared
+  request after it had started, so a failing feed became an unhandled
+  rejection, which ends a Node process. It now rejects with a `TypeError`
+  before any request.
+- Fix: `station(id)` threw synchronously for an id `String()` cannot convert,
+  such as `Object.create(null)`. It now rejects with a `TypeError`.
+- Fix: a `timeout` with no primitive value (`Object.create(null)`, a Symbol)
+  made every request reject with a `TypeError`. It now means no timeout, like
+  any other unusable value.
+- Fix: `feed('HTTPS://...')` was read as a path under `restBase`. The scheme
+  is matched case-insensitively.
+- Fix: `get(url, params, callback)` threw a `TypeError` when `url` was not a
+  string. It now calls back with `ENETWORK`, as it already did without params.
 - Responses are requested with compression, which `fetch` handles itself.
 - Tests run against a local HTTP server with GBFS-shaped fixtures; no network access.
 - The source is now TypeScript (`src/citibike.ts`); `npm run build` compiles it to the

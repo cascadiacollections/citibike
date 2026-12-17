@@ -65,10 +65,17 @@ export function compactStatus(feed) {
     ]);
   }
 
+  // Numeric ids first, in numeric order, then string ids in code-unit order.
+  // Comparing a number with a string as text was not a consistent order
+  // (9 < 10 as numbers, 10 < "10a" and "10a" < 9 as text), so the rows came
+  // out in an order that depended on the feed's.
   const s = Array.from(byId.values());
   s.sort(function (a, b) {
-    if (typeof a[0] === 'number' && typeof b[0] === 'number') return a[0] - b[0];
-    return String(a[0]) < String(b[0]) ? -1 : String(a[0]) > String(b[0]) ? 1 : 0;
+    const an = typeof a[0] === 'number';
+    const bn = typeof b[0] === 'number';
+    if (an && bn) return a[0] - b[0];
+    if (an !== bn) return an ? -1 : 1;
+    return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0;
   });
 
   return { t: whole(feed.last_updated, Number.MAX_SAFE_INTEGER), ttl: TTL, s: s };
@@ -105,7 +112,13 @@ function corsHeaders(extra) {
   headers.set('Access-Control-Allow-Origin', PAGES_ORIGIN);
   headers.set('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
   headers.set('Access-Control-Max-Age', '86400');
-  headers.set('Vary', 'Origin');
+  // Add Origin to a Vary the response already has (a cached copy can carry
+  // Accept-Encoding), rather than replacing it.
+  const vary = headers.get('Vary');
+  if (!vary) headers.set('Vary', 'Origin');
+  else if (!/(^|,)\s*(origin|\*)\s*(,|$)/i.test(vary)) headers.set('Vary', vary + ', Origin');
+  // Every body is JSON. Never let a browser sniff it as anything else.
+  headers.set('X-Content-Type-Options', 'nosniff');
   return headers;
 }
 
@@ -157,11 +170,19 @@ export async function handle(request, ctx, deps) {
 
   const cache = deps.cache;
   const key = cacheKeyFor(request);
-  const hit = await cache.match(key);
+  // A Cache API that throws is a miss, not an uncaught exception (a 500
+  // with no CORS headers, which the page cannot even read).
+  let hit;
+  try {
+    hit = await cache.match(key);
+  } catch (err) {
+    log('error', { message: 'cache match failed', error: errorText(err) });
+  }
   if (hit) {
     log('info', { message: 'station_status', cache: 'hit' });
+    // HEAD gets the same CORS headers as GET: the stored copy may predate them.
     return method === 'HEAD'
-      ? new Response(null, { status: hit.status, headers: hit.headers })
+      ? new Response(null, { status: hit.status, headers: corsHeaders(hit.headers) })
       : withCors(hit);
   }
 
@@ -230,7 +251,18 @@ export async function handle(request, ctx, deps) {
     stations: compact.s.length,
     t: compact.t
   });
-  ctx.waitUntil(cache.put(key, response.clone()));
+  // Cloned now, before the body goes out. A put that throws or rejects is
+  // logged: the viewer already has the answer.
+  const stored = response.clone();
+  ctx.waitUntil(
+    Promise.resolve()
+      .then(function () {
+        return cache.put(key, stored);
+      })
+      .catch(function (err) {
+        log('error', { message: 'cache put failed', error: errorText(err) });
+      })
+  );
   if (method === 'HEAD') return new Response(null, { status: 200, headers: response.headers });
   return response;
 }

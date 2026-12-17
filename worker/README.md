@@ -6,7 +6,7 @@ A single Cloudflare Worker that lets the docs site read Citi Bike's `station_sta
 
 The 1.1 file includes `legacy_id`, which the map uses. The 2.3 file does not.
 
-It stores a compact JSON body in the [Cache API](https://developers.cloudflare.com/workers/runtime-apis/cache/) for 60 seconds, which is the feed's `ttl`. Responses set `Cache-Control: public, max-age=60` and `Access-Control-Allow-Origin: https://cascadiacollections.github.io`. Any other path returns 404. There are no secrets and no bindings.
+It stores a compact JSON body in the [Cache API](https://developers.cloudflare.com/workers/runtime-apis/cache/) for 60 seconds, which is the feed's `ttl`. Responses set `Cache-Control: public, max-age=60`, `Access-Control-Allow-Origin: https://cascadiacollections.github.io`, `Vary: Origin` and `X-Content-Type-Options: nosniff`. If the Cache API fails, the request is treated as a miss. Any other path returns 404. There are no secrets and no bindings.
 
 The page reads the Worker URL from `STATUS_WORKER_URL` in `site/assets/config.js`. That constant ships empty. Until it is set, or any time the Worker errors, the page stays on the committed snapshot and says `snapshot from <time>`.
 
