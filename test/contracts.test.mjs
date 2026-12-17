@@ -10,6 +10,8 @@
  *   request's wrapper after the request had started, so a failing feed became
  *   an unhandled rejection, which ends a Node process.
  * - feed("HTTPS://...") was read as a path under restBase.
+ * - A timeout with no primitive value made every request reject with a
+ *   TypeError, and get(url, params, cb) threw one for a url that is not a string.
  * - The Worker sorted mixed numeric and string ids with an inconsistent
  *   comparator, so its rows came out in an order that depended on the feed's.
  * - The Worker threw (a 500 without CORS headers) when the Cache API did,
@@ -372,6 +374,48 @@ describe('promise methods given any arguments', () => {
                   method + ': ' + String(error)
                 )
             );
+          });
+        }
+      ),
+      PROPS
+    );
+  });
+
+  it('the callback methods throw only their documented errors and otherwise call back once', async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.constantFrom('get', 'getStations'),
+        fc.oneof(anyArg, fc.constantFrom('/x?', '/x', 'http://feeds.test/a?b')),
+        anyArg,
+        async (method, first, second) => {
+          // A function in the params slot is the callback, by the 2.x signature.
+          fc.pre(typeof first !== 'function' && typeof second !== 'function');
+          const { client } = served({
+            station_information: GOOD_INFO,
+            station_status: GOOD_STATUS
+          });
+          await withoutUnhandled(async () => {
+            let calls = 0;
+            let threw = null;
+            const result = await new Promise((resolve) => {
+              try {
+                if (method === 'get') client.get(first, second, resolve);
+                else client.getStations(first, resolve);
+              } catch (error) {
+                threw = error;
+                resolve(null);
+              }
+            }).then((data) => {
+              calls++;
+              return data;
+            });
+            if (threw) {
+              assert.match(threw.message, /^ERROR: Invalid (callback function|URL called)\.$/);
+            } else {
+              assert.equal(calls, 1);
+              assert.ok(result !== null && typeof result === 'object');
+              if (result.ok === false) assert.equal(typeof result.error, 'string');
+            }
           });
         }
       ),

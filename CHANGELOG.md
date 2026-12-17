@@ -130,6 +130,8 @@ The callback methods keep their 2.x signatures, and `getStations()` keeps its
   any other unusable value.
 - Fix: `feed('HTTPS://...')` was read as a path under `restBase`. The scheme
   is matched case-insensitively.
+- Fix: `get(url, params, callback)` threw a `TypeError` when `url` was not a
+  string. It now calls back with `ENETWORK`, as it already did without params.
 - Responses are requested with compression, which `fetch` handles itself.
 - Tests run against a local HTTP server with GBFS-shaped fixtures; no network access.
 - The source is now TypeScript (`src/citibike.ts`); `npm run build` compiles it to the

@@ -1493,8 +1493,10 @@ Citibike.prototype.get = function (
 
   url = resolveURL(this, url);
 
-  // A URL that already has a query string gets `&`, not a second `?`.
-  if (params != null && Object.keys(params).length > 0) {
+  // A URL that already has a query string gets `&`, not a second `?`. A URL
+  // that is not a string is passed on as is and fails with ENETWORK through
+  // the callback; with params it used to throw a TypeError from `indexOf`.
+  if (typeof url === 'string' && params != null && Object.keys(params).length > 0) {
     const separator = url.indexOf('?') === -1 ? '?' : /[?&]$/.test(url) ? '' : '&';
     url = url + separator + querystring.stringify(params);
   }
