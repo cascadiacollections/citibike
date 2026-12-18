@@ -132,6 +132,26 @@ The callback methods keep their 2.x signatures, and `getStations()` keeps its
   is matched case-insensitively.
 - Fix: `get(url, params, callback)` threw a `TypeError` when `url` was not a
   string. It now calls back with `ENETWORK`, as it already did without params.
+- Fix: a `restBase` that ends in a slash (`'https://gbfs.citibikenyc.com/gbfs/en/'`)
+  requested `…/en//station_status.json`, which Citi Bike's and Lyft's hosts
+  answer with 403, so every call failed with `EHTTP`. Trailing slashes are
+  now dropped before a path is appended.
+- Fix: an error status was reported only after its body had been read. A 503
+  whose body stalled rejected with `ETIMEDOUT` after the whole timeout, and
+  one cut short with `ENETWORK`, neither carrying the status. A non-2xx
+  response now rejects with `EHTTP` as soon as its headers arrive, and its
+  body is not read.
+- Fix: a station listed twice in a feed came out twice: from `stations()`
+  when `station_information` repeated it, and from `getStations()` when
+  `station_status` did, where it was also counted twice and named among its
+  own `nearbyStations`. Each station is now listed once, with its last entry.
+- Fix: `station(id)` returned the first station that matched on any of id,
+  legacy id or short name, so a station with the short name `"72"` hid the
+  station whose id is `72`. It now looks for the GBFS id first, then the
+  legacy id, then the short name. `station('')` resolved with the first
+  station the feed gave an empty `short_name`; it now resolves with `null`.
+- Fix: `get(url, params)` appended the params after a `#fragment` in `url`,
+  where they were never sent. They now go before it.
 - Responses are requested with compression, which `fetch` handles itself.
 - Tests run against a local HTTP server with GBFS-shaped fixtures; no network access.
 - The source is now TypeScript (`src/citibike.ts`); `npm run build` compiles it to the
