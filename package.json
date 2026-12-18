@@ -64,9 +64,9 @@
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "fast-check": "4.11.0",
-    "gbfs-validator": "^1.0.18",
+    "gbfs-validator": "^2.0.0",
     "oxfmt": "^0.83.0",
     "oxlint": "^1.98.0",
     "oxlint-tsgolint": "^7.1.2000",
