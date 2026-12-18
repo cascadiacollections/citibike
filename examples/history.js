@@ -154,7 +154,10 @@ async function main() {
     db.close();
     throw error;
   }
-  if (options.once) return stop();
+  if (options.once) {
+    stop();
+    return;
+  }
 
   console.log('Recording to ' + options.db + ' every ' + options.interval + ' s. Ctrl-C to stop.');
   timer = setInterval(function () {

@@ -7,7 +7,10 @@ var Citibike = require('..'),
 
 /** Retrieves Citi Bike stations (location + live availability) and prints a summary */
 citibike.getStations(null, function (data) {
-  if (!data.ok) return console.error(data.error);
+  if (!data.ok) {
+    console.error(data.error);
+    return;
+  }
   console.log(data.activeStations + ' of ' + data.totalStations + ' stations active');
   console.log(data.results.slice(0, 2));
 });
