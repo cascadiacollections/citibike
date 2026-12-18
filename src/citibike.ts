@@ -867,7 +867,16 @@ function resolveURL(client: Citibike, url: string): string {
   // A URL option set to null (or anything but a string) is passed on to
   // fetch, which rejects. Reading it with charAt threw from the promise
   // methods synchronously, leaving the other feed's request unhandled.
-  return typeof url === 'string' && url.charAt(0) == '/' ? client.options.restBase + url : url;
+  if (typeof url !== 'string' || url.charAt(0) != '/') return url;
+  // A `restBase` that ends in a slash used to give "…/gbfs/en//station_status.json",
+  // which Citi Bike's and Lyft's hosts answer with 403, so every call failed with EHTTP.
+  let base = client.options.restBase;
+  if (typeof base === 'string') {
+    let end = base.length;
+    while (end > 0 && base.charAt(end - 1) === '/') end--;
+    base = base.slice(0, end);
+  }
+  return base + url;
 }
 
 /**
@@ -924,6 +933,26 @@ function isSignal(signal: unknown): signal is AbortSignal {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- probing an unknown object
     typeof (signal as { addEventListener?: unknown }).addEventListener === 'function'
   );
+}
+
+/**
+ * Lets go of a response whose body will not be read, so its connection is
+ * not held open. A `fetch` option may return something with no stream to
+ * cancel, and a failed cancel is nothing the caller can act on.
+ *
+ * @private
+ */
+function discardBody(res: Response): void {
+  try {
+    const body: unknown = res.body;
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- probing what a `fetch` option returned
+    const stream = body as { cancel?: () => unknown } | null | undefined;
+    if (stream && typeof stream.cancel === 'function') {
+      Promise.resolve(stream.cancel()).catch(function () {});
+    }
+  } catch {
+    // Nothing to release.
+  }
 }
 
 /**
@@ -997,17 +1026,22 @@ async function request(client: Citibike, url: string): Promise<unknown> {
     throw transportError(e, false);
   }
 
-  try {
-    body = await beforeTimeout(Promise.resolve(res.text()));
-  } catch (e) {
-    throw transportError(e, true);
-  }
-
+  // The status is known once the headers are in, so an error page is not
+  // read. Reading it first reported a 503 whose body stalled as ETIMEDOUT,
+  // after the whole timeout, and one cut short as ENETWORK, both without the
+  // status.
   if (!res.ok) {
+    discardBody(res);
     throw new CitibikeError('EHTTP', 'HTTP ' + res.status + ' from ' + url, {
       url: url,
       status: res.status
     });
+  }
+
+  try {
+    body = await beforeTimeout(Promise.resolve(res.text()));
+  } catch (e) {
+    throw transportError(e, true);
   }
 
   try {
@@ -1327,13 +1361,21 @@ function joinStations(info: StationInformationFeed, status: StationStatusFeed): 
     if (key !== null) statusById.set(key, st);
   });
 
-  const stations: Citibike.Station[] = [];
+  // A station listed twice in station_information used to come out twice.
+  // The last entry wins, as it does for station_status above, and the station
+  // keeps the place of its first entry. An entry with no station_id is no
+  // station: two of them, one in each feed, used to be joined as if
+  // `undefined` were an id.
+  const infoById = new Map<string, Citibike.GbfsStationInformation>();
   info.data.stations.forEach(function (meta) {
-    // An entry with no station_id is no station: two of them, one in each
-    // feed, used to be joined as if `undefined` were an id.
     const key = stationKey(meta.station_id);
-    const st = key !== null ? statusById.get(key) : undefined;
-    if (key === null || !st) return; // no live status (yet) for this station
+    if (key !== null) infoById.set(key, meta);
+  });
+
+  const stations: Citibike.Station[] = [];
+  infoById.forEach(function (meta, key) {
+    const st = statusById.get(key);
+    if (!st) return; // no live status (yet) for this station
     const bikes = count(st.num_bikes_available),
       ebikes = count(st.num_ebikes_available);
     stations.push({
@@ -1387,16 +1429,23 @@ Citibike.prototype.station = function (
     return Promise.reject(new TypeError('id must be a string or a number'));
   }
   return this.stations(options).then(function (stations) {
-    for (let i = 0; i < stations.length; i++) {
-      const s = stations[i];
-      if (
-        s.id === wanted ||
-        s.shortName === wanted ||
-        (s.legacyId !== null && String(s.legacyId) === wanted)
-      )
-        return s;
-    }
-    return null;
+    // The GBFS id first, then the legacy id, then the short name. One pass
+    // over all three returned whichever station came first in the feed, so a
+    // station whose short name was "72" hid the station whose id is 72. And
+    // an empty id is no short name: station("") returned the first station
+    // the feed gave an empty `short_name`.
+    return (
+      stations.find(function (s) {
+        return s.id === wanted;
+      }) ||
+      stations.find(function (s) {
+        return s.legacyId !== null && String(s.legacyId) === wanted;
+      }) ||
+      stations.find(function (s) {
+        return wanted !== '' && s.shortName === wanted;
+      }) ||
+      null
+    );
   });
 };
 
@@ -1502,9 +1551,14 @@ Citibike.prototype.get = function (
   // A URL that already has a query string gets `&`, not a second `?`. A URL
   // that is not a string is passed on as is and fails with ENETWORK through
   // the callback; with params it used to throw a TypeError from `indexOf`.
+  // The query string goes before a `#fragment`: after it, the parameters
+  // were part of the fragment, which is never sent.
   if (typeof url === 'string' && params != null && Object.keys(params).length > 0) {
-    const separator = url.indexOf('?') === -1 ? '?' : /[?&]$/.test(url) ? '' : '&';
-    url = url + separator + querystring.stringify(params);
+    const hash = url.indexOf('#'),
+      fragment = hash === -1 ? '' : url.slice(hash),
+      target = hash === -1 ? url : url.slice(0, hash),
+      separator = target.indexOf('?') === -1 ? '?' : /[?&]$/.test(target) ? '' : '&';
+    url = target + separator + querystring.stringify(params) + fragment;
   }
 
   deliver(request(this, url), callback);
@@ -1568,13 +1622,26 @@ function buildStations(
     });
   }
 
+  // A station listed twice in station_status used to be in `results` twice,
+  // counted twice, and named among its own `nearbyStations`. As in
+  // stations(), the last entry wins and keeps the place of the first.
+  const latest = new Map<string, Citibike.GbfsStationStatus>();
+  status.data.stations.forEach(function (st) {
+    const key = stationKey(st.station_id);
+    if (key !== null) latest.set(key, st);
+  });
+  const listed = new Set<string>();
+
   let active = 0;
   const results: Citibike.LegacyStation[] = [];
 
-  status.data.stations.forEach(function (st) {
+  status.data.stations.forEach(function (entry) {
+    const key = stationKey(entry.station_id);
+    if (key !== null && listed.has(key)) return;
+    if (key !== null) listed.add(key);
+    const st = (key !== null && latest.get(key)) || entry;
     const isActive = flag(st.is_installed) && flag(st.is_renting),
-      legacy = legacyId(st),
-      key = stationKey(st.station_id);
+      legacy = legacyId(st);
     const station: Citibike.LegacyStation = {
       // A numeric station_id becomes its string, as in stations(). Anything
       // that is no id at all is passed on as served, as before.
