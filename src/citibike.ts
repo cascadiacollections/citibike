@@ -774,6 +774,9 @@ const Citibike: CitibikeConstructor = function (
   // Per URL, the sequence number of the newest request whose answer was
   // stored (or that emptied the entry), so an older one can't overwrite it.
   Object.defineProperty(this, '_applied', { value: new Map() });
+  // Called without `new`, the branch above already returned a client. Called
+  // with `new`, returning `this` is the instance `new` would yield anyway.
+  return this;
 } as unknown as CitibikeConstructor;
 
 /**
@@ -968,7 +971,10 @@ async function request(client: Citibike, url: string): Promise<unknown> {
       function onTimeout() {
         reject(t.reason);
       }
-      if (t.aborted) return onTimeout();
+      if (t.aborted) {
+        onTimeout();
+        return;
+      }
       t.addEventListener('abort', onTimeout, { once: true });
       step.then(
         function (value) {

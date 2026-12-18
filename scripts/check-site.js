@@ -116,7 +116,10 @@ function fail(message) {
 
 function checkSnapshot() {
   var file = path.join(siteDir, 'data', 'stations.json');
-  if (!fs.existsSync(file)) return fail('site/data/stations.json is missing');
+  if (!fs.existsSync(file)) {
+    fail('site/data/stations.json is missing');
+    return;
+  }
   var raw = fs.readFileSync(file);
   if (raw.length > 160000)
     fail('site/data/stations.json is ' + raw.length + ' bytes (ceiling 160000)');
@@ -124,14 +127,16 @@ function checkSnapshot() {
   try {
     payload = JSON.parse(raw.toString('utf8'));
   } catch (e) {
-    return fail('site/data/stations.json is not JSON: ' + e.message);
+    fail('site/data/stations.json is not JSON: ' + e.message);
+    return;
   }
   if (!payload.generatedAt || Number.isNaN(Date.parse(payload.generatedAt)))
     fail('stations.json generatedAt is not a time');
   if (payload.lat0 !== 4060000 || payload.lon0 !== -7410000)
     fail('stations.json lat0/lon0 changed');
   if (!Array.isArray(payload.stations) || payload.stations.length < 2000) {
-    return fail('stations.json has too few stations');
+    fail('stations.json has too few stations');
+    return;
   }
   var seen = {};
   var known = null;
@@ -360,8 +365,14 @@ function checkStatusWorker() {
 function checkVendor() {
   var file = path.join(siteDir, 'vendor', 'three-r187.min.js');
   var license = path.join(siteDir, 'vendor', 'three-LICENSE.txt');
-  if (!fs.existsSync(file)) return fail('site/vendor/three-r187.min.js is missing');
-  if (!fs.existsSync(license)) return fail('site/vendor/three-LICENSE.txt is missing');
+  if (!fs.existsSync(file)) {
+    fail('site/vendor/three-r187.min.js is missing');
+    return;
+  }
+  if (!fs.existsSync(license)) {
+    fail('site/vendor/three-LICENSE.txt is missing');
+    return;
+  }
   var src = fs.readFileSync(file, 'utf8');
   if (src.length < 400000 || src.length > 800000)
     fail('three bundle is an unexpected size (' + src.length + ')');
@@ -612,10 +623,16 @@ async function main() {
   checkVendor();
   checkImages();
   await checkLogic();
-  if (!checkExternal) return done();
+  if (!checkExternal) {
+    done();
+    return;
+  }
 
   var list = Object.keys(externals);
-  if (!list.length) return done();
+  if (!list.length) {
+    done();
+    return;
+  }
   await Promise.all(
     list.map(async function (u) {
       try {
