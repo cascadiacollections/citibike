@@ -351,3 +351,8 @@ test('a fetch option that ignores the signal still times out', async function ()
     timers.forEach(clearTimeout);
   }
 });
+
+test('station() does not match a rounded legacy id', async function () {
+  const bike = client([{ station_id: 'a' }], [{ station_id: 'a', legacy_id: '9007199254740993' }]);
+  assert.equal(await bike.station('9007199254740992'), null);
+});

@@ -1439,7 +1439,9 @@ Citibike.prototype.station = function (
         return s.id === wanted;
       }) ||
       stations.find(function (s) {
-        return s.legacyId !== null && String(s.legacyId) === wanted;
+        // Keep legacy IDs in the station data for compatibility, but never
+        // use a potentially rounded number to identify a station.
+        return Number.isSafeInteger(s.legacyId) && String(s.legacyId) === wanted;
       }) ||
       stations.find(function (s) {
         return wanted !== '' && s.shortName === wanted;
