@@ -1,4 +1,15 @@
-3.0.0 / unreleased
+3.0.1 / unreleased
+==================
+
+- Reject unsafe numeric legacy IDs during station lookup without changing the
+  station data returned by the API.
+- Fix station lookup priority and duplicate station handling; validate station
+  fields and coordinates before returning them.
+- Keep malformed or stale responses out of the cache and enforce timeouts even
+  when an injected fetch ignores its abort signal.
+- Build the npm package and its declarations from TypeScript source.
+
+3.0.0 / 2026-11-25
 ==================
 
 Citi Bike shut down the `appservices.citibikenyc.com` API that 2.x depended on
