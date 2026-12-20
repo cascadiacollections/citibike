@@ -317,6 +317,7 @@ the Dev Containers extension ("Reopen in Container"); it runs `npm ci` and
       $ npm run format        # rewrite sources with oxfmt
       $ npm run format:check  # oxfmt, fail if anything would change
       $ npm run build         # build lib/
+      $ bun run check:types:bun # check source types with Bun 1.5+ without emitting lib/
       $ npm test              # tests plus the type check
       $ npm run coverage      # tests with coverage
       $ npm run check:pkg     # publint and arethetypeswrong on the packed tarball
