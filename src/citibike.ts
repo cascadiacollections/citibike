@@ -1282,9 +1282,10 @@ function legacyId(st: Citibike.GbfsStationStatus): number | null {
   // Only a string or number is converted: String() on an object from the
   // feed such as {"toString":0} throws.
   const id: unknown = st && st.legacy_id;
-  return (typeof id === 'string' || typeof id === 'number') && /^\d+$/.test(String(id))
-    ? Number(id)
-    : null;
+  if ((typeof id !== 'string' && typeof id !== 'number') || !/^\d+$/.test(String(id))) return null;
+  // Rounding a legacy id can make station() match a different identifier.
+  const numeric = Number(id);
+  return Number.isSafeInteger(numeric) ? numeric : null;
 }
 
 /**
