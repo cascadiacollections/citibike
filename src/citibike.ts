@@ -1282,10 +1282,9 @@ function legacyId(st: Citibike.GbfsStationStatus): number | null {
   // Only a string or number is converted: String() on an object from the
   // feed such as {"toString":0} throws.
   const id: unknown = st && st.legacy_id;
-  if ((typeof id !== 'string' && typeof id !== 'number') || !/^\d+$/.test(String(id))) return null;
-  // Rounding a legacy id can make station() match a different identifier.
-  const numeric = Number(id);
-  return Number.isSafeInteger(numeric) ? numeric : null;
+  return (typeof id === 'string' || typeof id === 'number') && /^\d+$/.test(String(id))
+    ? Number(id)
+    : null;
 }
 
 /**
@@ -1440,7 +1439,9 @@ Citibike.prototype.station = function (
         return s.id === wanted;
       }) ||
       stations.find(function (s) {
-        return s.legacyId !== null && String(s.legacyId) === wanted;
+        // Keep legacy IDs in the station data for compatibility, but never
+        // use a potentially rounded number to identify a station.
+        return Number.isSafeInteger(s.legacyId) && String(s.legacyId) === wanted;
       }) ||
       stations.find(function (s) {
         return wanted !== '' && s.shortName === wanted;
