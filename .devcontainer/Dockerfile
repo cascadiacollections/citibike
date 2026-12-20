@@ -9,7 +9,7 @@
 # community dev container feature or a `curl | bash` install: it is published
 # by the Bun project, pinned by digest, and updated by Dependabot. Keep the
 # version in step with `bun-version` in .github/workflows/node.js.yml.
-FROM docker.io/oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18 AS bun
+FROM docker.io/oven/bun:1.5.0@sha256:01967713f1169462f5d7a800801b3371a1061262bb44b9425a9049cee5d8eed8 AS bun
 
 # Official dev container Node image: Node 24 on Debian 13 "trixie" (current
 # stable). It already has the non-root `node` user, git and common utilities.
