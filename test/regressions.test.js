@@ -362,3 +362,26 @@ test('nearest includes the same point across the antimeridian at zero radius', a
   const nearby = await c.nearest({ lat: 0, lon: 180 }, { radius: 0 });
   assert.deepEqual(nearby.map((s) => s.id), ['a']);
 });
+
+test('a timeout above 2^31 - 1 does not overflow the timer and time out immediately', async function () {
+  for (const timeout of [2 ** 31, 2 ** 32 - 1, 2 ** 40]) {
+    const c = new Citibike({
+      restBase: 'http://x',
+      timeout: timeout,
+      fetch: async function () {
+        await new Promise(function (resolve) {
+          setTimeout(resolve, 25);
+        });
+        return {
+          ok: true,
+          status: 200,
+          text: async function () {
+            return JSON.stringify({ last_updated: 1, ttl: 60, data: {} });
+          }
+        };
+      }
+    });
+    const res = await c.feed('a');
+    assert.deepEqual(res.data, {}, String(timeout));
+  }
+});

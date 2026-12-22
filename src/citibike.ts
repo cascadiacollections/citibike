@@ -798,8 +798,10 @@ function definedOnly<T extends object>(options: T): Partial<T> {
 
 /**
  * `options.timeout` as AbortSignal.timeout accepts it: a whole number of
- * milliseconds up to 2^32 - 1, or 0 for none. Infinity, "5000" and 2500.5
- * used to fail every request with a RangeError or TypeError from Node.
+ * milliseconds up to 2^31 - 1 (Node's signed 32-bit timer limit), or 0 for
+ * none. Values above 2^31 - 1 overflow setTimeout and fire after 1ms, and
+ * Infinity, "5000" and 2500.5 used to fail every request with a RangeError
+ * or TypeError from Node.
  *
  * @private
  */
@@ -813,7 +815,7 @@ function timeoutMs(value: unknown): number {
     return 0;
   }
   if (!(ms > 0) || ms === Infinity) return 0;
-  return Math.min(Math.floor(ms), 4294967295);
+  return Math.min(Math.floor(ms), 2147483647);
 }
 
 /**
