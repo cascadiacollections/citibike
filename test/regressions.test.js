@@ -429,3 +429,43 @@ test('a timeout above 2^31 - 1 does not overflow the timer and time out immediat
     assert.deepEqual(res.data, {}, String(timeout));
   }
 });
+
+test('headers option overrides default headers case-insensitively without duplicating them', async function () {
+  let sentHeaders;
+  const c = new Citibike({
+    restBase: 'http://x',
+    headers: {
+      'user-agent': 'my-app/1.0',
+      accept: 'application/vnd.gbfs+json',
+      'X-Custom': 'first',
+      'x-custom': 'second'
+    },
+    fetch: async function (_url, init) {
+      sentHeaders = init.headers;
+      return {
+        ok: true,
+        status: 200,
+        text: async function () {
+          return JSON.stringify({ last_updated: 1, ttl: 60, data: {} });
+        }
+      };
+    }
+  });
+
+  assert.deepEqual(c.options.headers, {
+    'user-agent': 'my-app/1.0',
+    accept: 'application/vnd.gbfs+json',
+    'x-custom': 'second'
+  });
+
+  await c.feed('a');
+  const resolved = new Headers(sentHeaders);
+  assert.equal(resolved.get('user-agent'), 'my-app/1.0');
+  assert.equal(resolved.get('accept'), 'application/vnd.gbfs+json');
+  assert.equal(resolved.get('x-custom'), 'second');
+
+  const keepDefault = new Citibike({
+    headers: { 'user-agent': undefined, accept: undefined }
+  });
+  assert.deepEqual(keepDefault.options.headers, keepDefault.defaults.headers);
+});

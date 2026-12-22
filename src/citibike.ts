@@ -762,7 +762,7 @@ const Citibike: CitibikeConstructor = function (
 
   options = definedOnly(options || {});
   this.options = Object.assign({}, this.defaults, options, {
-    headers: Object.assign({}, this.defaults.headers, definedOnly(options.headers || {}))
+    headers: mergeHeaders(this.defaults.headers, options.headers)
   });
 
   // Feed cache and in-flight requests, both keyed by URL. Not enumerable, so
@@ -792,6 +792,38 @@ function definedOnly<T extends object>(options: T): Partial<T> {
   for (const [key, value] of Object.entries(options)) {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- key and value come from `options` itself
     if (value !== undefined) out[key as keyof T] = value as T[keyof T];
+  }
+  return out;
+}
+
+/**
+ * Merges `extra` headers onto `base` case-insensitively so callers passing
+ * lowercase names like `user-agent` or `accept` override the defaults instead
+ * of sending duplicate combined header values.
+ *
+ * @private
+ */
+function mergeHeaders(
+  base: { [header: string]: string },
+  extra: unknown
+): { [header: string]: string } {
+  const out: { [header: string]: string } = Object.assign({}, base);
+  if (!extra || typeof extra !== 'object') return out;
+  for (const [key, value] of Object.entries(extra)) {
+    if (value === undefined) continue;
+    const lower = key.toLowerCase();
+    for (const existing of Object.keys(out)) {
+      if (existing.toLowerCase() === lower && existing !== key) {
+        delete out[existing];
+      }
+    }
+    Object.defineProperty(out, key, {
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- values come from caller-supplied headers
+      value: value as string,
+      enumerable: true,
+      writable: true,
+      configurable: true
+    });
   }
   return out;
 }
