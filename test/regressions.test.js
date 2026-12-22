@@ -380,6 +380,33 @@ test('nearest includes the same point across the antimeridian at zero radius', a
   assert.deepEqual(nearby.map((s) => s.id), ['a']);
 });
 
+test('distance and zero-radius nearest treat all longitudes at a pole as the same point', async function () {
+  assert.equal(Citibike.distance({ lat: 90, lon: 0 }, { lat: 90, lon: 180 }), 0);
+  assert.equal(Citibike.distance({ lat: -90, lon: -74 }, { lat: -90, lon: 90 }), 0);
+  assert.equal(
+    Citibike.distance({ lat: 90, lon: 0 }, { lat: 0, lon: 180 }),
+    Citibike.distance({ lat: 90, lon: 0 }, { lat: 0, lon: 0 })
+  );
+
+  const c = client(
+    [
+      { station_id: 'north', lat: 90, lon: 180 },
+      { station_id: 'south', lat: -90, lon: -120 }
+    ],
+    [status('north'), status('south')]
+  );
+  const atNorth = await c.nearest({ lat: 90, lon: 0 }, { radius: 0 });
+  assert.deepEqual(
+    atNorth.map((s) => s.id),
+    ['north']
+  );
+  const atSouth = await c.nearest({ lat: -90, lon: 45 }, { radius: 0 });
+  assert.deepEqual(
+    atSouth.map((s) => s.id),
+    ['south']
+  );
+});
+
 test('a timeout above 2^31 - 1 does not overflow the timer and time out immediately', async function () {
   for (const timeout of [2 ** 31, 2 ** 32 - 1, 2 ** 40]) {
     const c = new Citibike({
