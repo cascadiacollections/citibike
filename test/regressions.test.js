@@ -357,6 +357,23 @@ test('station() does not match a rounded legacy id', async function () {
   assert.equal(await bike.station('9007199254740992'), null);
 });
 
+test('overflowing digit legacy_id is ignored instead of producing Infinity', async function () {
+  const huge = '9'.repeat(309);
+  const c = client(
+    [{ station_id: 'a', name: 'A', lat: 40.7, lon: -74 }],
+    [Object.assign(status('a'), { legacy_id: huge })]
+  );
+  const stations = await c.stations();
+  assert.equal(stations.length, 1);
+  assert.equal(stations[0].legacyId, null);
+
+  const legacy = await new Promise(function (resolve) {
+    c.getStations(resolve);
+  });
+  assert.equal(legacy.ok, true);
+  assert.equal(legacy.results[0].id, 'a');
+});
+
 test('nearest includes the same point across the antimeridian at zero radius', async function () {
   const c = client([{ station_id: 'a', lat: 0, lon: -180 }], [status('a')]);
   const nearby = await c.nearest({ lat: 0, lon: 180 }, { radius: 0 });

@@ -53,8 +53,9 @@ export function compactStatus(feed) {
     const st = list[i];
     if (!st) continue;
     const legacy = idOf(st.legacy_id);
-    const id =
-      legacy !== null && /^\d+$/.test(String(legacy)) ? Number(legacy) : idOf(st.station_id);
+    const parsedLegacy =
+      legacy !== null && /^\d+$/.test(String(legacy)) ? Number(legacy) : Number.NaN;
+    const id = Number.isFinite(parsedLegacy) ? parsedLegacy : idOf(st.station_id);
     if (id === null || id === '') continue;
     byId.set(id, [
       id,

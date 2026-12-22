@@ -1285,11 +1285,14 @@ function hasCoordinates(lat: unknown, lon: unknown): boolean {
  */
 function legacyId(st: Citibike.GbfsStationStatus): number | null {
   // Only a string or number is converted: String() on an object from the
-  // feed such as {"toString":0} throws.
+  // feed such as {"toString":0} throws. Reject digit strings that overflow
+  // IEEE 754 doubles to Infinity.
   const id: unknown = st && st.legacy_id;
-  return (typeof id === 'string' || typeof id === 'number') && /^\d+$/.test(String(id))
-    ? Number(id)
-    : null;
+  if ((typeof id !== 'string' && typeof id !== 'number') || !/^\d+$/.test(String(id))) {
+    return null;
+  }
+  const n = Number(id);
+  return Number.isFinite(n) ? n : null;
 }
 
 /**
