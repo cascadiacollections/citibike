@@ -147,6 +147,29 @@ function allowedPath(pathname) {
   return pathname === '/' || pathname === '/station_status';
 }
 
+const TEXT_ENCODER = new TextEncoder();
+
+// Release an unread upstream body without letting a locked or failing stream
+// throw synchronously or raise an unhandled rejection.
+function discardBody(response) {
+  try {
+    const body = response.body;
+    if (body && typeof body.cancel === 'function') {
+      Promise.resolve(body.cancel()).catch(() => {});
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
+// Check UTF-8 byte length against MAX_BODY without encoding small bodies:
+// each UTF-16 code unit encodes to between 1 and 3 UTF-8 bytes.
+function exceedsMaxBody(text) {
+  if (text.length > MAX_BODY) return true;
+  if (text.length * 3 <= MAX_BODY) return false;
+  return TEXT_ENCODER.encode(text).byteLength > MAX_BODY;
+}
+
 export async function handle(request, ctx, deps) {
   const method = request.method;
   const url = new URL(request.url);
@@ -202,20 +225,14 @@ export async function handle(request, ctx, deps) {
   }
 
   if (!upstream.ok) {
-    if (upstream.body && upstream.body.cancel) {
-      try {
-        upstream.body.cancel();
-      } catch {
-        /* ignore */
-      }
-    }
+    discardBody(upstream);
     log('error', { message: 'upstream status', status: upstream.status });
     return jsonResponse({ ok: false, error: 'upstream HTTP ' + upstream.status }, 502, 'no-store');
   }
 
   const declared = Number(upstream.headers.get('content-length') || 0);
   if (declared > MAX_BODY) {
-    if (upstream.body && upstream.body.cancel) upstream.body.cancel();
+    discardBody(upstream);
     log('error', { message: 'upstream too large', bytes: declared });
     return jsonResponse({ ok: false, error: 'upstream payload too large' }, 502, 'no-store');
   }
@@ -230,7 +247,7 @@ export async function handle(request, ctx, deps) {
     });
     return jsonResponse({ ok: false, error: 'upstream read failed' }, 502, 'no-store');
   }
-  if (text.length > MAX_BODY) {
+  if (exceedsMaxBody(text)) {
     return jsonResponse({ ok: false, error: 'upstream payload too large' }, 502, 'no-store');
   }
 
