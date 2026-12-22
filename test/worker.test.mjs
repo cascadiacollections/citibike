@@ -147,6 +147,23 @@ describe('compactStatus()', () => {
     assert.deepEqual(compact, { t: 0, ttl: 60, s: [['a', 2, 0, 4, 0]] });
   });
 
+  it('should read boolean counts and last_updated as 0 rather than coercing true to 1', () => {
+    const compact = compactStatus({
+      last_updated: true,
+      data: {
+        stations: [
+          {
+            station_id: 'a',
+            num_bikes_available: true,
+            num_ebikes_available: true,
+            num_docks_available: true
+          }
+        ]
+      }
+    });
+    assert.deepEqual(compact, { t: 0, ttl: 60, s: [['a', 0, 0, 0, 0]] });
+  });
+
   it('should mark a station active only when installed and renting', () => {
     const flags = [
       [1, 1],
@@ -369,6 +386,36 @@ describe('handle()', () => {
       assert.equal(response.body, null);
       assert.equal(response.headers.get('cache-control'), 'public, max-age=60');
       assert.equal(app.calls.length, 1);
+    });
+
+    it('should discard the cached response body on a HEAD hit', async () => {
+      let cancelled = 0;
+      const pending = [];
+      const response = await handle(
+        new Request(HOST + '/station_status', { method: 'HEAD' }),
+        { waitUntil: (p) => pending.push(p) },
+        {
+          cache: {
+            match: async () => ({
+              status: 200,
+              headers: new Headers({ 'cache-control': 'public, max-age=60' }),
+              body: {
+                cancel: () => {
+                  cancelled++;
+                }
+              }
+            }),
+            put: async () => {}
+          },
+          fetch: async () => {
+            throw new Error('upstream must not be called on a hit');
+          }
+        }
+      );
+      await Promise.all(pending);
+      assert.equal(response.status, 200);
+      assert.equal(response.body, null);
+      assert.equal(cancelled, 1);
     });
 
     it('should keep separate caches per host', async () => {

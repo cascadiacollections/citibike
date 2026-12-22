@@ -25,7 +25,7 @@ const COUNT_MAX = 2147483647;
 // response over one station, and wrapped values past 2^31 - 1 to negative
 // numbers (last_updated does that in January 2038).
 function whole(value, max) {
-  if (value !== null && typeof value === 'object') return 0;
+  if (typeof value !== 'number' && typeof value !== 'string') return 0;
   const n = Number(value);
   return Number.isFinite(n) ? Math.max(0, Math.min(Math.trunc(n), max)) : 0;
 }
@@ -205,9 +205,11 @@ export async function handle(request, ctx, deps) {
   if (hit) {
     log('info', { message: 'station_status', cache: 'hit' });
     // HEAD gets the same CORS headers as GET: the stored copy may predate them.
-    return method === 'HEAD'
-      ? new Response(null, { status: hit.status, headers: corsHeaders(hit.headers) })
-      : withCors(hit);
+    if (method === 'HEAD') {
+      discardBody(hit);
+      return new Response(null, { status: hit.status, headers: corsHeaders(hit.headers) });
+    }
+    return withCors(hit);
   }
 
   let upstream;
@@ -269,9 +271,11 @@ export async function handle(request, ctx, deps) {
     stations: compact.s.length,
     t: compact.t
   });
-  // Cloned now, before the body goes out. A put that throws or rejects is
+  // Cloned for GET before the body goes out; HEAD stores `response` directly
+  // so no unread tee'd stream is left behind. A put that throws or rejects is
   // logged: the viewer already has the answer.
-  const stored = response.clone();
+  const stored = method === 'HEAD' ? response : response.clone();
+  const headers = response.headers;
   ctx.waitUntil(
     Promise.resolve()
       .then(function () {
@@ -281,7 +285,7 @@ export async function handle(request, ctx, deps) {
         log('error', { message: 'cache put failed', error: errorText(err) });
       })
   );
-  if (method === 'HEAD') return new Response(null, { status: 200, headers: response.headers });
+  if (method === 'HEAD') return new Response(null, { status: 200, headers: headers });
   return response;
 }
 
