@@ -356,3 +356,9 @@ test('station() does not match a rounded legacy id', async function () {
   const bike = client([{ station_id: 'a' }], [{ station_id: 'a', legacy_id: '9007199254740993' }]);
   assert.equal(await bike.station('9007199254740992'), null);
 });
+
+test('nearest includes the same point across the antimeridian at zero radius', async function () {
+  const c = client([{ station_id: 'a', lat: 0, lon: -180 }], [status('a')]);
+  const nearby = await c.nearest({ lat: 0, lon: 180 }, { radius: 0 });
+  assert.deepEqual(nearby.map((s) => s.id), ['a']);
+});

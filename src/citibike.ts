@@ -1218,6 +1218,9 @@ function isPlainEntry(entry: unknown): boolean {
  * @private
  */
 function haversine(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  // Both antimeridian longitudes describe the same meridian. Avoid sin(π) roundoff.
+  if (Math.abs(lon1) === 180 && Math.abs(lon2) === 180) lon2 = lon1;
+
   const rad = Math.PI / 180,
     dLat = (lat2 - lat1) * rad,
     dLon = (lon2 - lon1) * rad,
