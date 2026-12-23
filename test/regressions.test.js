@@ -360,7 +360,10 @@ test('station() does not match a rounded legacy id', async function () {
 test('nearest includes the same point across the antimeridian at zero radius', async function () {
   const c = client([{ station_id: 'a', lat: 0, lon: -180 }], [status('a')]);
   const nearby = await c.nearest({ lat: 0, lon: 180 }, { radius: 0 });
-  assert.deepEqual(nearby.map((s) => s.id), ['a']);
+  assert.deepEqual(
+    nearby.map((s) => s.id),
+    ['a']
+  );
 });
 
 test('a timeout above 2^31 - 1 does not overflow the timer and time out immediately', async function () {
