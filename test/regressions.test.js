@@ -377,7 +377,10 @@ test('overflowing digit legacy_id is ignored instead of producing Infinity', asy
 test('nearest includes the same point across the antimeridian at zero radius', async function () {
   const c = client([{ station_id: 'a', lat: 0, lon: -180 }], [status('a')]);
   const nearby = await c.nearest({ lat: 0, lon: 180 }, { radius: 0 });
-  assert.deepEqual(nearby.map((s) => s.id), ['a']);
+  assert.deepEqual(
+    nearby.map((s) => s.id),
+    ['a']
+  );
 });
 
 test('distance and zero-radius nearest treat all longitudes at a pole as the same point', async function () {
