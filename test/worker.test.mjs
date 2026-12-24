@@ -128,14 +128,15 @@ describe('compactStatus()', () => {
           { station_id: 'x', legacy_id: 100 },
           { station_id: 'alpha', legacy_id: 'not-a-number' },
           { station_id: 'y', legacy_id: '9' },
-          { station_id: 'alpha2', legacy_id: '' }
+          { station_id: 'alpha2', legacy_id: '' },
+          { station_id: 'overflow', legacy_id: '9'.repeat(309) }
         ]
       }
     });
     // Numbers first, in order; then strings.
     assert.deepEqual(
       compact.s.map((row) => row[0]),
-      [9, 100, 'alpha', 'alpha2', 'zeta']
+      [9, 100, 'alpha', 'alpha2', 'overflow', 'zeta']
     );
   });
 
@@ -144,6 +145,23 @@ describe('compactStatus()', () => {
       data: { stations: [{ station_id: 'a', num_bikes_available: 2.7, num_docks_available: '4' }] }
     });
     assert.deepEqual(compact, { t: 0, ttl: 60, s: [['a', 2, 0, 4, 0]] });
+  });
+
+  it('should read boolean counts and last_updated as 0 rather than coercing true to 1', () => {
+    const compact = compactStatus({
+      last_updated: true,
+      data: {
+        stations: [
+          {
+            station_id: 'a',
+            num_bikes_available: true,
+            num_ebikes_available: true,
+            num_docks_available: true
+          }
+        ]
+      }
+    });
+    assert.deepEqual(compact, { t: 0, ttl: 60, s: [['a', 0, 0, 0, 0]] });
   });
 
   it('should mark a station active only when installed and renting', () => {
@@ -370,6 +388,36 @@ describe('handle()', () => {
       assert.equal(app.calls.length, 1);
     });
 
+    it('should discard the cached response body on a HEAD hit', async () => {
+      let cancelled = 0;
+      const pending = [];
+      const response = await handle(
+        new Request(HOST + '/station_status', { method: 'HEAD' }),
+        { waitUntil: (p) => pending.push(p) },
+        {
+          cache: {
+            match: async () => ({
+              status: 200,
+              headers: new Headers({ 'cache-control': 'public, max-age=60' }),
+              body: {
+                cancel: () => {
+                  cancelled++;
+                }
+              }
+            }),
+            put: async () => {}
+          },
+          fetch: async () => {
+            throw new Error('upstream must not be called on a hit');
+          }
+        }
+      );
+      await Promise.all(pending);
+      assert.equal(response.status, 200);
+      assert.equal(response.body, null);
+      assert.equal(cancelled, 1);
+    });
+
     it('should keep separate caches per host', async () => {
       await app.request('/station_status');
       const pending = [];
@@ -518,6 +566,24 @@ describe('handle()', () => {
 
       app.upstream = () => ({ ok: false, status: 404, body: {} });
       await assertFailure(await app.request('/station_status'), 'upstream HTTP 404');
+
+      const unhandled = [];
+      const onUnhandled = (reason) => unhandled.push(reason);
+      process.on('unhandledRejection', onUnhandled);
+      try {
+        app.upstream = () => ({
+          ok: false,
+          status: 503,
+          body: {
+            cancel: () => Promise.reject(new Error('stream locked'))
+          }
+        });
+        await assertFailure(await app.request('/station_status'), 'upstream HTTP 503');
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      } finally {
+        process.off('unhandledRejection', onUnhandled);
+      }
+      assert.deepEqual(unhandled, []);
     });
 
     it('should refuse a body declared larger than 5 MB without reading it', async () => {
@@ -552,6 +618,37 @@ describe('handle()', () => {
         body: null
       });
       await assertFailure(await app.request('/station_status'), 'upstream payload too large');
+
+      const unhandled = [];
+      const onUnhandled = (reason) => unhandled.push(reason);
+      process.on('unhandledRejection', onUnhandled);
+      try {
+        app.upstream = () => ({
+          ok: true,
+          status: 200,
+          headers: new Headers({ 'content-length': declared }),
+          body: {
+            cancel: () => {
+              throw new Error('locked');
+            }
+          }
+        });
+        await assertFailure(await app.request('/station_status'), 'upstream payload too large');
+
+        app.upstream = () => ({
+          ok: true,
+          status: 200,
+          headers: new Headers({ 'content-length': declared }),
+          body: {
+            cancel: () => Promise.reject(new Error('stream locked'))
+          }
+        });
+        await assertFailure(await app.request('/station_status'), 'upstream payload too large');
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      } finally {
+        process.off('unhandledRejection', onUnhandled);
+      }
+      assert.deepEqual(unhandled, []);
       await assertNotCached();
     });
 
@@ -565,6 +662,16 @@ describe('handle()', () => {
 
     it('should refuse a body that turns out larger than 5 MB', async () => {
       app.upstream = () => new Response(' '.repeat(5 * 1024 * 1024 + 1));
+      await assertFailure(await app.request('/station_status'), 'upstream payload too large');
+      await assertNotCached();
+    });
+
+    it('should refuse a multi-byte UTF-8 body exceeding 5 MB in bytes even when text.length <= 5 MB', async () => {
+      const multibyte = JSON.stringify({
+        last_updated: 1,
+        data: { stations: [{ station_id: '€'.repeat(2 * 1024 * 1024) }] }
+      }); // ~2M chars, ~6 MB UTF-8
+      app.upstream = () => new Response(multibyte);
       await assertFailure(await app.request('/station_status'), 'upstream payload too large');
       await assertNotCached();
     });

@@ -357,12 +357,56 @@ test('station() does not match a rounded legacy id', async function () {
   assert.equal(await bike.station('9007199254740992'), null);
 });
 
+test('overflowing digit legacy_id is ignored instead of producing Infinity', async function () {
+  const huge = '9'.repeat(309);
+  const c = client(
+    [{ station_id: 'a', name: 'A', lat: 40.7, lon: -74 }],
+    [Object.assign(status('a'), { legacy_id: huge })]
+  );
+  const stations = await c.stations();
+  assert.equal(stations.length, 1);
+  assert.equal(stations[0].legacyId, null);
+
+  const legacy = await new Promise(function (resolve) {
+    c.getStations(resolve);
+  });
+  assert.equal(legacy.ok, true);
+  assert.equal(legacy.results[0].id, 'a');
+});
+
 test('nearest includes the same point across the antimeridian at zero radius', async function () {
   const c = client([{ station_id: 'a', lat: 0, lon: -180 }], [status('a')]);
   const nearby = await c.nearest({ lat: 0, lon: 180 }, { radius: 0 });
   assert.deepEqual(
     nearby.map((s) => s.id),
     ['a']
+  );
+});
+
+test('distance and zero-radius nearest treat all longitudes at a pole as the same point', async function () {
+  assert.equal(Citibike.distance({ lat: 90, lon: 0 }, { lat: 90, lon: 180 }), 0);
+  assert.equal(Citibike.distance({ lat: -90, lon: -74 }, { lat: -90, lon: 90 }), 0);
+  assert.equal(
+    Citibike.distance({ lat: 90, lon: 0 }, { lat: 0, lon: 180 }),
+    Citibike.distance({ lat: 90, lon: 0 }, { lat: 0, lon: 0 })
+  );
+
+  const c = client(
+    [
+      { station_id: 'north', lat: 90, lon: 180 },
+      { station_id: 'south', lat: -90, lon: -120 }
+    ],
+    [status('north'), status('south')]
+  );
+  const atNorth = await c.nearest({ lat: 90, lon: 0 }, { radius: 0 });
+  assert.deepEqual(
+    atNorth.map((s) => s.id),
+    ['north']
+  );
+  const atSouth = await c.nearest({ lat: -90, lon: 45 }, { radius: 0 });
+  assert.deepEqual(
+    atSouth.map((s) => s.id),
+    ['south']
   );
 });
 
@@ -387,4 +431,44 @@ test('a timeout above 2^31 - 1 does not overflow the timer and time out immediat
     const res = await c.feed('a');
     assert.deepEqual(res.data, {}, String(timeout));
   }
+});
+
+test('headers option overrides default headers case-insensitively without duplicating them', async function () {
+  let sentHeaders;
+  const c = new Citibike({
+    restBase: 'http://x',
+    headers: {
+      'user-agent': 'my-app/1.0',
+      accept: 'application/vnd.gbfs+json',
+      'X-Custom': 'first',
+      'x-custom': 'second'
+    },
+    fetch: async function (_url, init) {
+      sentHeaders = init.headers;
+      return {
+        ok: true,
+        status: 200,
+        text: async function () {
+          return JSON.stringify({ last_updated: 1, ttl: 60, data: {} });
+        }
+      };
+    }
+  });
+
+  assert.deepEqual(c.options.headers, {
+    'user-agent': 'my-app/1.0',
+    accept: 'application/vnd.gbfs+json',
+    'x-custom': 'second'
+  });
+
+  await c.feed('a');
+  const resolved = new Headers(sentHeaders);
+  assert.equal(resolved.get('user-agent'), 'my-app/1.0');
+  assert.equal(resolved.get('accept'), 'application/vnd.gbfs+json');
+  assert.equal(resolved.get('x-custom'), 'second');
+
+  const keepDefault = new Citibike({
+    headers: { 'user-agent': undefined, accept: undefined }
+  });
+  assert.deepEqual(keepDefault.options.headers, keepDefault.defaults.headers);
 });

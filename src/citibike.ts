@@ -762,7 +762,7 @@ const Citibike: CitibikeConstructor = function (
 
   options = definedOnly(options || {});
   this.options = Object.assign({}, this.defaults, options, {
-    headers: Object.assign({}, this.defaults.headers, definedOnly(options.headers || {}))
+    headers: mergeHeaders(this.defaults.headers, options.headers)
   });
 
   // Feed cache and in-flight requests, both keyed by URL. Not enumerable, so
@@ -792,6 +792,38 @@ function definedOnly<T extends object>(options: T): Partial<T> {
   for (const [key, value] of Object.entries(options)) {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- key and value come from `options` itself
     if (value !== undefined) out[key as keyof T] = value as T[keyof T];
+  }
+  return out;
+}
+
+/**
+ * Merges `extra` headers onto `base` case-insensitively so callers passing
+ * lowercase names like `user-agent` or `accept` override the defaults instead
+ * of sending duplicate combined header values.
+ *
+ * @private
+ */
+function mergeHeaders(
+  base: { [header: string]: string },
+  extra: unknown
+): { [header: string]: string } {
+  const out: { [header: string]: string } = Object.assign({}, base);
+  if (!extra || typeof extra !== 'object') return out;
+  for (const [key, value] of Object.entries(extra)) {
+    if (value === undefined) continue;
+    const lower = key.toLowerCase();
+    for (const existing of Object.keys(out)) {
+      if (existing.toLowerCase() === lower && existing !== key) {
+        delete out[existing];
+      }
+    }
+    Object.defineProperty(out, key, {
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- values come from caller-supplied headers
+      value: value as string,
+      enumerable: true,
+      writable: true,
+      configurable: true
+    });
   }
   return out;
 }
@@ -1220,8 +1252,15 @@ function isPlainEntry(entry: unknown): boolean {
  * @private
  */
 function haversine(lat1: number, lon1: number, lat2: number, lon2: number): number {
-  // Both antimeridian longitudes describe the same meridian. Avoid sin(π) roundoff.
-  if (Math.abs(lon1) === 180 && Math.abs(lon2) === 180) lon2 = lon1;
+  // At either pole longitude is degenerate, and both antimeridian longitudes
+  // describe the same meridian. Avoid cos(π/2) and sin(π) roundoff.
+  if (
+    Math.abs(lat1) === 90 ||
+    Math.abs(lat2) === 90 ||
+    (Math.abs(lon1) === 180 && Math.abs(lon2) === 180)
+  ) {
+    lon2 = lon1;
+  }
 
   const rad = Math.PI / 180,
     dLat = (lat2 - lat1) * rad,
@@ -1285,11 +1324,14 @@ function hasCoordinates(lat: unknown, lon: unknown): boolean {
  */
 function legacyId(st: Citibike.GbfsStationStatus): number | null {
   // Only a string or number is converted: String() on an object from the
-  // feed such as {"toString":0} throws.
+  // feed such as {"toString":0} throws. Reject digit strings that overflow
+  // IEEE 754 doubles to Infinity.
   const id: unknown = st && st.legacy_id;
-  return (typeof id === 'string' || typeof id === 'number') && /^\d+$/.test(String(id))
-    ? Number(id)
-    : null;
+  if ((typeof id !== 'string' && typeof id !== 'number') || !/^\d+$/.test(String(id))) {
+    return null;
+  }
+  const n = Number(id);
+  return Number.isFinite(n) ? n : null;
 }
 
 /**

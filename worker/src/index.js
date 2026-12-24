@@ -25,7 +25,7 @@ const COUNT_MAX = 2147483647;
 // response over one station, and wrapped values past 2^31 - 1 to negative
 // numbers (last_updated does that in January 2038).
 function whole(value, max) {
-  if (value !== null && typeof value === 'object') return 0;
+  if (typeof value !== 'number' && typeof value !== 'string') return 0;
   const n = Number(value);
   return Number.isFinite(n) ? Math.max(0, Math.min(Math.trunc(n), max)) : 0;
 }
@@ -53,8 +53,9 @@ export function compactStatus(feed) {
     const st = list[i];
     if (!st) continue;
     const legacy = idOf(st.legacy_id);
-    const id =
-      legacy !== null && /^\d+$/.test(String(legacy)) ? Number(legacy) : idOf(st.station_id);
+    const parsedLegacy =
+      legacy !== null && /^\d+$/.test(String(legacy)) ? Number(legacy) : Number.NaN;
+    const id = Number.isFinite(parsedLegacy) ? parsedLegacy : idOf(st.station_id);
     if (id === null || id === '') continue;
     byId.set(id, [
       id,
@@ -146,6 +147,29 @@ function allowedPath(pathname) {
   return pathname === '/' || pathname === '/station_status';
 }
 
+const TEXT_ENCODER = new TextEncoder();
+
+// Release an unread upstream body without letting a locked or failing stream
+// throw synchronously or raise an unhandled rejection.
+function discardBody(response) {
+  try {
+    const body = response.body;
+    if (body && typeof body.cancel === 'function') {
+      Promise.resolve(body.cancel()).catch(() => {});
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
+// Check UTF-8 byte length against MAX_BODY without encoding small bodies:
+// each UTF-16 code unit encodes to between 1 and 3 UTF-8 bytes.
+function exceedsMaxBody(text) {
+  if (text.length > MAX_BODY) return true;
+  if (text.length * 3 <= MAX_BODY) return false;
+  return TEXT_ENCODER.encode(text).byteLength > MAX_BODY;
+}
+
 export async function handle(request, ctx, deps) {
   const method = request.method;
   const url = new URL(request.url);
@@ -181,9 +205,11 @@ export async function handle(request, ctx, deps) {
   if (hit) {
     log('info', { message: 'station_status', cache: 'hit' });
     // HEAD gets the same CORS headers as GET: the stored copy may predate them.
-    return method === 'HEAD'
-      ? new Response(null, { status: hit.status, headers: corsHeaders(hit.headers) })
-      : withCors(hit);
+    if (method === 'HEAD') {
+      discardBody(hit);
+      return new Response(null, { status: hit.status, headers: corsHeaders(hit.headers) });
+    }
+    return withCors(hit);
   }
 
   let upstream;
@@ -201,20 +227,14 @@ export async function handle(request, ctx, deps) {
   }
 
   if (!upstream.ok) {
-    if (upstream.body && upstream.body.cancel) {
-      try {
-        upstream.body.cancel();
-      } catch {
-        /* ignore */
-      }
-    }
+    discardBody(upstream);
     log('error', { message: 'upstream status', status: upstream.status });
     return jsonResponse({ ok: false, error: 'upstream HTTP ' + upstream.status }, 502, 'no-store');
   }
 
   const declared = Number(upstream.headers.get('content-length') || 0);
   if (declared > MAX_BODY) {
-    if (upstream.body && upstream.body.cancel) upstream.body.cancel();
+    discardBody(upstream);
     log('error', { message: 'upstream too large', bytes: declared });
     return jsonResponse({ ok: false, error: 'upstream payload too large' }, 502, 'no-store');
   }
@@ -229,7 +249,7 @@ export async function handle(request, ctx, deps) {
     });
     return jsonResponse({ ok: false, error: 'upstream read failed' }, 502, 'no-store');
   }
-  if (text.length > MAX_BODY) {
+  if (exceedsMaxBody(text)) {
     return jsonResponse({ ok: false, error: 'upstream payload too large' }, 502, 'no-store');
   }
 
@@ -251,9 +271,11 @@ export async function handle(request, ctx, deps) {
     stations: compact.s.length,
     t: compact.t
   });
-  // Cloned now, before the body goes out. A put that throws or rejects is
+  // Cloned for GET before the body goes out; HEAD stores `response` directly
+  // so no unread tee'd stream is left behind. A put that throws or rejects is
   // logged: the viewer already has the answer.
-  const stored = response.clone();
+  const stored = method === 'HEAD' ? response : response.clone();
+  const headers = response.headers;
   ctx.waitUntil(
     Promise.resolve()
       .then(function () {
@@ -263,7 +285,7 @@ export async function handle(request, ctx, deps) {
         log('error', { message: 'cache put failed', error: errorText(err) });
       })
   );
-  if (method === 'HEAD') return new Response(null, { status: 200, headers: response.headers });
+  if (method === 'HEAD') return new Response(null, { status: 200, headers: headers });
   return response;
 }
 
