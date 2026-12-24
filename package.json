@@ -1,7 +1,7 @@
 {
   "name": "citibike",
   "description": "Citi Bike NYC (GBFS) client library for Node.js: stations, live availability and nearest-station lookup",
-  "version": "3.0.1",
+  "version": "3.0.2",
   "homepage": "https://github.com/cascadiacollections/citibike",
   "repository": {
     "type": "git",

@@ -1,4 +1,11 @@
-3.0.1 / unreleased
+3.0.2 / 2026-12-23
+==================
+
+- Include coincident stations at the antimeridian in zero-radius searches (#63).
+- Clamp `timeoutMs` to `2^31 - 1` to avoid Node timer overflow (#64).
+- Consolidate legacy-ID, haversine, header, and Cloudflare Worker fixes (#64-#69).
+
+3.0.1 / 2026-12-21
 ==================
 
 - Reject unsafe numeric legacy IDs during station lookup without changing the
