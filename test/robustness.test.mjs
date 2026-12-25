@@ -17,7 +17,7 @@
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 
 import Citibike from '../lib/citibike.js';
 import { handle, compactStatus } from '../worker/src/index.js';
@@ -427,8 +427,8 @@ describe('Worker cache', () => {
 // Distance and nearest-station math at the edges.
 
 describe('distance at the edges', () => {
-  it('is near zero across the antimeridian and between points at a pole', () => {
-    fc.assert(
+  it('is near zero across the antimeridian and between points at a pole', async () => {
+    await fc.assert(
       fc.property(
         fc.double({ min: -89.9, max: 89.9, noNaN: true }),
         fc.double({ min: -180, max: 180, noNaN: true }),
@@ -620,7 +620,7 @@ describe('snapshot rows', () => {
       fc.double({ noNaN: false }),
       fc.integer()
     );
-    fc.assert(
+    await fc.assert(
       fc.property(huge, huge, huge, (bikes, ebikes, docks) => {
         const [row] = script.buildRows([
           {

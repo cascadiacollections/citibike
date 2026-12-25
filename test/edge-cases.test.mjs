@@ -11,7 +11,7 @@
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 
 import Citibike from '../lib/citibike.js';
 import { handle } from '../worker/src/index.js';

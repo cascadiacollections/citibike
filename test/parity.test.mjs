@@ -25,7 +25,7 @@ import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import querystring from 'node:querystring';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 
 import Citibike from '../lib/citibike.js';
 

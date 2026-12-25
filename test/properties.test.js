@@ -83,8 +83,8 @@ function bruteForceNearby(points, index) {
 }
 
 describe('properties', () => {
-  it('distance() is a metric on the sphere', () => {
-    fc.assert(
+  it('distance() is a metric on the sphere', async () => {
+    await fc.assert(
       fc.property(point, point, point, (a, b, c) => {
         const ab = Citibike.distance(a, b);
         assert.ok(ab >= 0 && ab <= Math.PI * EARTH_RADIUS_M + EPSILON_M, String(ab));
