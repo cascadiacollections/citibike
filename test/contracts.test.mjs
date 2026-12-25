@@ -904,10 +904,13 @@ describe('Worker handle() given any request', () => {
         assert.ok(fetches <= 1, 'upstream fetches ' + fetches);
         if (!readable || hit) assert.equal(fetches, 0);
 
+        if (method === 'HEAD') assert.equal(res.body, null);
         const text = await res.text();
-        // HEAD errors carry the JSON body too; the runtime drops a HEAD body.
-        if (res.status === 204 || (method === 'HEAD' && res.status === 200)) assert.equal(text, '');
-        else {
+        if (res.status === 204) assert.equal(text, '');
+        else if (method === 'HEAD') {
+          assert.equal(text, '');
+          assert.equal(res.headers.get('content-type'), 'application/json; charset=utf-8');
+        } else {
           assert.equal(res.headers.get('content-type'), 'application/json; charset=utf-8');
           JSON.parse(text);
         }

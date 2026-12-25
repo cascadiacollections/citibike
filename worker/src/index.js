@@ -128,7 +128,10 @@ function jsonResponse(body, status, cacheControl) {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': cacheControl
   });
-  return new Response(body === null ? null : JSON.stringify(body), { status: status, headers: headers });
+  return new Response(body === null ? null : JSON.stringify(body), {
+    status: status,
+    headers: headers
+  });
 }
 
 function withCors(response) {
