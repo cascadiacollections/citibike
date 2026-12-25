@@ -735,6 +735,7 @@ describe('handle()', () => {
       app.upstream = () => new Response('nope', { status: 503 });
       const response = await app.request('/station_status', { method: 'HEAD' });
       assert.equal(response.status, 502);
+      assert.equal(response.body, null);
     });
   });
 });

@@ -128,7 +128,10 @@ function jsonResponse(body, status, cacheControl) {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': cacheControl
   });
-  return new Response(JSON.stringify(body), { status: status, headers: headers });
+  return new Response(body === null ? null : JSON.stringify(body), {
+    status: status,
+    headers: headers
+  });
 }
 
 function withCors(response) {
@@ -174,6 +177,11 @@ export async function handle(request, ctx, deps) {
   const method = request.method;
   const url = new URL(request.url);
 
+  function errorResponse(status, error) {
+    const body = method === 'HEAD' ? null : { ok: false, error };
+    return jsonResponse(body, status, 'no-store');
+  }
+
   if (method === 'OPTIONS') {
     return new Response(null, {
       status: 204,
@@ -183,13 +191,13 @@ export async function handle(request, ctx, deps) {
 
   if (method !== 'GET' && method !== 'HEAD') {
     // RFC 9110 15.5.6: a 405 must say which methods are allowed.
-    const refused = jsonResponse({ ok: false, error: 'method not allowed' }, 405, 'no-store');
+    const refused = errorResponse(405, 'method not allowed');
     refused.headers.set('Allow', 'GET, HEAD, OPTIONS');
     return refused;
   }
 
   if (!allowedPath(url.pathname)) {
-    return jsonResponse({ ok: false, error: 'not found' }, 404, 'no-store');
+    return errorResponse(404, 'not found');
   }
 
   const cache = deps.cache;
@@ -223,20 +231,20 @@ export async function handle(request, ctx, deps) {
       host: new URL(UPSTREAM).hostname,
       error: errorText(err)
     });
-    return jsonResponse({ ok: false, error: 'upstream unavailable' }, 502, 'no-store');
+    return errorResponse(502, 'upstream unavailable');
   }
 
   if (!upstream.ok) {
     discardBody(upstream);
     log('error', { message: 'upstream status', status: upstream.status });
-    return jsonResponse({ ok: false, error: 'upstream HTTP ' + upstream.status }, 502, 'no-store');
+    return errorResponse(502, 'upstream HTTP ' + upstream.status);
   }
 
   const declared = Number(upstream.headers.get('content-length') || 0);
   if (declared > MAX_BODY) {
     discardBody(upstream);
     log('error', { message: 'upstream too large', bytes: declared });
-    return jsonResponse({ ok: false, error: 'upstream payload too large' }, 502, 'no-store');
+    return errorResponse(502, 'upstream payload too large');
   }
 
   let text;
@@ -247,10 +255,10 @@ export async function handle(request, ctx, deps) {
       message: 'upstream read failed',
       error: err instanceof Error ? err.message : String(err)
     });
-    return jsonResponse({ ok: false, error: 'upstream read failed' }, 502, 'no-store');
+    return errorResponse(502, 'upstream read failed');
   }
   if (exceedsMaxBody(text)) {
-    return jsonResponse({ ok: false, error: 'upstream payload too large' }, 502, 'no-store');
+    return errorResponse(502, 'upstream payload too large');
   }
 
   let compact;
@@ -261,7 +269,7 @@ export async function handle(request, ctx, deps) {
       message: 'upstream parse failed',
       error: err instanceof Error ? err.message : String(err)
     });
-    return jsonResponse({ ok: false, error: 'unexpected station_status payload' }, 502, 'no-store');
+    return errorResponse(502, 'unexpected station_status payload');
   }
 
   const response = jsonResponse(compact, 200, 'public, max-age=' + TTL);
