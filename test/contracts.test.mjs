@@ -25,7 +25,7 @@
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 
 import Citibike from '../lib/citibike.js';
 import { handle, compactStatus } from '../worker/src/index.js';
@@ -615,8 +615,8 @@ const edgePoint = fc.record({
 });
 
 describe('distance and nearest() at the poles, the antimeridian and identical points', () => {
-  it('distance is symmetric, zero for a point and itself, bounded, and blind to lon +-180 and to longitude at a pole', () => {
-    fc.assert(
+  it('distance is symmetric, zero for a point and itself, bounded, and blind to lon +-180 and to longitude at a pole', async () => {
+    await fc.assert(
       fc.property(edgePoint, edgePoint, (a, b) => {
         const d = Citibike.distance(a, b);
         assert.ok(Number.isFinite(d) && d >= 0);
@@ -700,12 +700,12 @@ function entryFor(k) {
 }
 
 describe('Worker compactStatus()', () => {
-  it('lists rows numeric ids first, then string ids, whatever order the feed uses', () => {
+  it('lists rows numeric ids first, then string ids, whatever order the feed uses', async () => {
     const key = fc.oneof(
       fc.nat({ max: 50 }),
       fc.string({ minLength: 1, maxLength: 4 }).filter((s) => !/^\d+$/.test(s))
     );
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc
           .uniqueArray(key, { minLength: 1, maxLength: 20 })
@@ -734,8 +734,8 @@ describe('Worker compactStatus()', () => {
     );
   });
 
-  it('does not pollute a prototype from __proto__ or constructor keys', () => {
-    fc.assert(
+  it('does not pollute a prototype from __proto__ or constructor keys', async () => {
+    await fc.assert(
       fc.property(hostileFeed(statusEntry), (feed) => {
         const parsed = JSON.parse(bodyText(feed));
         const out = compactStatus(parsed);

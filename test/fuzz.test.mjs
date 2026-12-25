@@ -17,7 +17,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 
 import Citibike from '../lib/citibike.js';
 import snapshotScript from '../scripts/snapshot-stations.js';
@@ -412,8 +412,8 @@ describe('fuzz: page helpers', () => {
     }
   });
 
-  it('bikeDeltas() lists every changed row, biggest change first', () => {
-    fc.assert(
+  it('bikeDeltas() lists every changed row, biggest change first', async () => {
+    await fc.assert(
       fc.property(
         fc.array(row, { maxLength: 30 }),
         fc.array(row, { maxLength: 30 }),
