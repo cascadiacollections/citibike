@@ -132,21 +132,35 @@ async function main() {
   /** Disable the in-memory cache: every poll reads the feeds, since the loop already paces itself */
   var citibike = new Citibike({ cache: false });
   var timer = null;
+  var stopped = false;
+  var inFlight = null;
 
   async function poll() {
-    var result = record(db, await citibike.stations());
-    console.log(
-      new Date().toISOString() +
-        '  ' +
-        result.added +
-        ' of ' +
-        result.stations +
-        ' stations reported since the last poll'
-    );
+    if (stopped || inFlight) return;
+    var controller = new AbortController();
+    inFlight = controller;
+    try {
+      var stations = await citibike.stations({ signal: controller.signal });
+      if (stopped) return;
+      var result = record(db, stations);
+      console.log(
+        new Date().toISOString() +
+          '  ' +
+          result.added +
+          ' of ' +
+          result.stations +
+          ' stations reported since the last poll'
+      );
+    } finally {
+      if (inFlight === controller) inFlight = null;
+    }
   }
 
   function stop() {
+    if (stopped) return;
+    stopped = true;
     clearInterval(timer);
+    if (inFlight) inFlight.abort();
     busiest(db, 3).forEach(function (row) {
       console.log(
         row.name + ': ' + row.low + ' to ' + row.high + ' bikes over ' + row.samples + ' samples'
@@ -170,6 +184,7 @@ async function main() {
   timer = setInterval(function () {
     /** One failed poll, say a network blip, should not end a long recording */
     poll().catch(function (error) {
+      if (stopped && error && error.code === 'EABORTED') return;
       console.error((error.code || 'ERROR') + ': ' + error.message);
     });
   }, options.interval * 1000);
