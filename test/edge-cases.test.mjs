@@ -412,6 +412,37 @@ describe('request() timing', () => {
       code: 'ETIMEDOUT'
     });
   });
+
+  it('leaves no unhandled rejection when the timer aborts before a rejecting body step', async (t) => {
+    const controller = new AbortController();
+    t.mock.method(AbortSignal, 'timeout', () => controller.signal);
+    const unhandled = [];
+    const onUnhandled = (reason) => unhandled.push(reason);
+    process.on('unhandledRejection', onUnhandled);
+    try {
+      const c = new Citibike({
+        restBase: BASE,
+        timeout: 50,
+        fetch: async () => ({
+          ok: true,
+          status: 200,
+          text() {
+            const reason = new DOMException('timed out', 'TimeoutError');
+            controller.abort(reason);
+            return Promise.reject(reason);
+          }
+        })
+      });
+      await assert.rejects(c.feed('system_information'), {
+        name: 'CitibikeError',
+        code: 'ETIMEDOUT'
+      });
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.deepEqual(unhandled, []);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
+  });
 });
 
 describe('a large feed', () => {
