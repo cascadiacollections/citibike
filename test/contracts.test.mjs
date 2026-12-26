@@ -445,6 +445,35 @@ describe('promise methods given any arguments', () => {
     }
   });
 
+  it('a signal without removeEventListener is a TypeError before any request and leaves no unhandled rejection', async () => {
+    const partial = { addEventListener() {} };
+    for (const bodies of [
+      { station_information: GOOD_INFO, station_status: GOOD_STATUS },
+      {
+        station_information: new Response('down', { status: 503 }),
+        station_status: new Response('down', { status: 503 })
+      }
+    ]) {
+      const { client, calls } = served(bodies);
+      await withoutUnhandled(async () => {
+        let timer;
+        const outcome = await Promise.race([
+          client.stations({ signal: partial }).then(
+            () => 'resolved',
+            (error) => error
+          ),
+          new Promise((resolve) => {
+            timer = setTimeout(() => resolve('hung'), 200);
+          })
+        ]);
+        clearTimeout(timer);
+        assert.ok(outcome instanceof TypeError, 'expected TypeError, got ' + String(outcome));
+        assert.match(outcome.message, /options\.signal must be an AbortSignal/);
+      });
+      assert.equal(calls.size, 0, 'no request for signal missing removeEventListener');
+    }
+  });
+
   it('feed() reads an absolute URL whatever the case of its scheme', async () => {
     await fc.assert(
       fc.asyncProperty(
