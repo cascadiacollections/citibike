@@ -463,6 +463,14 @@ describe('handle()', () => {
       await assertNotCached();
     });
 
+    it('should return 502 when a fetch cause cannot be converted to text', async () => {
+      app.upstream = () => {
+        throw new TypeError('fetch failed', { cause: Object.create(null) });
+      };
+      await assertFailure(await app.request('/station_status'), 'upstream unavailable');
+      await assertNotCached();
+    });
+
     it('should log a fetch cause without sending it to the client', async () => {
       const cause = new Error('connect ECONNREFUSED 2600:9000:27c2::1:443');
       const err = new TypeError('Network connection lost.');
