@@ -169,6 +169,60 @@ describe('a malformed station feed is not cached', () => {
     assert.equal((await c.stations()).length, 1);
     assert.equal(n, 2, 'the good answer is still cached');
   });
+
+  it('an aborted station feed request does not poison the cache with a malformed body', async () => {
+    let release;
+    const gate = new Promise((resolve) => (release = resolve));
+    let n = 0;
+    const unhandled = [];
+    const onUnhandled = (reason) => unhandled.push(reason);
+    process.on('unhandledRejection', onUnhandled);
+    try {
+      const c = new Citibike({
+        restBase: BASE,
+        fetch: async (url) => {
+          if (url.endsWith('station_information.json')) return new Response(JSON.stringify(INFO));
+          n++;
+          if (n === 1) {
+            await gate;
+            return new Response(JSON.stringify({ ttl: 3600, data: {} }));
+          }
+          return new Response(JSON.stringify(STATUS));
+        }
+      });
+      const controller = new AbortController();
+      const first = c.stations({ signal: controller.signal });
+      controller.abort();
+      await assert.rejects(first, { code: 'EABORTED' });
+
+      release();
+      await new Promise((resolve) => setImmediate(resolve));
+
+      assert.equal((await c.stations()).length, 1);
+      assert.equal(n, 2, 'subsequent call fetches fresh data instead of hitting a poisoned cache');
+      assert.deepEqual(unhandled, []);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
+  });
+
+  it('a fresh request with a malformed station feed preserves a valid cached feed', async () => {
+    let n = 0;
+    const c = new Citibike({
+      restBase: BASE,
+      fetch: async (url) => {
+        if (url.endsWith('station_information.json')) return new Response(JSON.stringify(INFO));
+        n++;
+        if (n === 1) return new Response(JSON.stringify(STATUS));
+        return new Response(JSON.stringify({ ttl: 3600, data: {} }));
+      }
+    });
+
+    assert.equal((await c.stations()).length, 1);
+    await assert.rejects(c.stations({ fresh: true }), { code: 'EPAYLOAD' });
+    assert.equal((await c.stations()).length, 1);
+    assert.equal(n, 2, 'the prior valid cached feed is still served');
+  });
 });
 
 // ---------------------------------------------------------------------------
