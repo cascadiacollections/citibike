@@ -114,6 +114,14 @@ function errorText(err) {
   return parts.join(' | ');
 }
 
+function errorMessage(err) {
+  try {
+    return err instanceof Error ? err.message : String(err);
+  } catch {
+    return '[unprintable error]';
+  }
+}
+
 function corsHeaders(extra) {
   const headers = new Headers(extra || {});
   headers.set('Access-Control-Allow-Origin', PAGES_ORIGIN);
@@ -259,7 +267,7 @@ export async function handle(request, ctx, deps) {
   } catch (err) {
     log('error', {
       message: 'upstream read failed',
-      error: err instanceof Error ? err.message : String(err)
+      error: errorMessage(err)
     });
     return errorResponse(502, 'upstream read failed');
   }
@@ -273,7 +281,7 @@ export async function handle(request, ctx, deps) {
   } catch (err) {
     log('error', {
       message: 'upstream parse failed',
-      error: err instanceof Error ? err.message : String(err)
+      error: errorMessage(err)
     });
     return errorResponse(502, 'unexpected station_status payload');
   }

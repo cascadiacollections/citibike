@@ -472,3 +472,41 @@ test('headers option overrides default headers case-insensitively without duplic
   });
   assert.deepEqual(keepDefault.options.headers, keepDefault.defaults.headers);
 });
+
+test('unprintable fetch rejections still reject with ENETWORK and deliver callback errors', async function () {
+  const unprintable = [
+    Object.create(null),
+    {
+      toString: function () {
+        throw new Error('cannot stringify');
+      }
+    },
+    new TypeError('fetch failed', { cause: { message: Object.create(null) } }),
+    Object.assign(new Error('outer'), { message: Object.create(null) })
+  ];
+
+  for (const reason of unprintable) {
+    const c = new Citibike({
+      restBase: 'http://x',
+      fetch: async function () {
+        throw reason;
+      }
+    });
+
+    await assert.rejects(c.feed('a'), function (err) {
+      assert.equal(err.name, 'CitibikeError');
+      assert.equal(err.code, 'ENETWORK');
+      assert.equal(typeof err.message, 'string');
+      assert.ok(err.message.length > 0);
+      return true;
+    });
+
+    const result = await new Promise(function (resolve) {
+      c.get('/a.json', resolve);
+    });
+    assert.equal(result.ok, false);
+    assert.equal(result.code, 'ENETWORK');
+    assert.equal(typeof result.error, 'string');
+    assert.ok(result.error.length > 0);
+  }
+});

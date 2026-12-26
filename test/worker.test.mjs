@@ -711,6 +711,38 @@ describe('handle()', () => {
         message: 'upstream read failed',
         error: 'reset'
       });
+
+      app.upstream = () => ({
+        ok: true,
+        status: 200,
+        headers: new Headers(),
+        text: async () => {
+          throw Object.create(null);
+        }
+      });
+      await assertFailure(await app.request('/station_status'), 'upstream read failed');
+      assert.deepEqual(app.logged(app.errors)[2], {
+        message: 'upstream read failed',
+        error: '[unprintable error]'
+      });
+
+      app.upstream = () => ({
+        ok: true,
+        status: 200,
+        headers: new Headers(),
+        text: async () => {
+          throw {
+            toString() {
+              throw new Error('cannot stringify');
+            }
+          };
+        }
+      });
+      await assertFailure(await app.request('/station_status'), 'upstream read failed');
+      assert.deepEqual(app.logged(app.errors)[3], {
+        message: 'upstream read failed',
+        error: '[unprintable error]'
+      });
       await assertNotCached();
     });
 

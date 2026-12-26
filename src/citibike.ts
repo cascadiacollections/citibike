@@ -851,6 +851,19 @@ function timeoutMs(value: unknown): number {
 }
 
 /**
+ * Safely converts an unknown error value to a non-empty description string.
+ *
+ * @private
+ */
+function describeError(value: unknown): string {
+  try {
+    return String(value);
+  } catch {
+    return 'Unknown error';
+  }
+}
+
+/**
  * Builds the result envelope passed to callbacks on failure.
  *
  * @private
@@ -864,7 +877,7 @@ function failure(error: unknown): Citibike.ErrorResult {
     ok: false,
     meta: [],
     results: [],
-    error: String((e && e.message) || error)
+    error: describeError((e && e.message) || error)
   };
   if (e && e.code) result.code = e.code;
   return result;
@@ -1018,9 +1031,12 @@ async function request(client: Citibike, url: string): Promise<unknown> {
     }
     // fetch() reports "fetch failed" and keeps the useful part in `cause`.
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-    const e = error as { message?: string; cause?: { message?: string } } | null | undefined;
-    // oxlint-disable-next-line typescript/no-base-to-string
-    const message = (e && e.cause && e.cause.message) || (e && e.message) || String(e);
+    const e = error as { message?: unknown; cause?: { message?: unknown } } | null | undefined;
+    const causeMessage = e && e.cause && typeof e.cause === 'object' ? e.cause.message : undefined;
+    const message =
+      (typeof causeMessage === 'string' && causeMessage) ||
+      (e && typeof e.message === 'string' && e.message) ||
+      describeError(error);
     return new CitibikeError('ENETWORK', message, { url: url, cause: error });
   }
 
