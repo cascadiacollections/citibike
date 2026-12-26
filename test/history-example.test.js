@@ -8,6 +8,7 @@
 
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
+const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -48,8 +49,8 @@ describe(
       server = await support.start(ROUTES);
       dir = fs.mkdtempSync(path.join(os.tmpdir(), 'citibike-history-'));
       db = history.open(path.join(dir, 'history.db'));
-      now = await new Citibike({ restBase: server.base + '/now', ttl: 0 }).stations();
-      next = await new Citibike({ restBase: server.base + '/later', ttl: 0 }).stations();
+      now = await new Citibike({ restBase: server.base + '/now', cache: false }).stations();
+      next = await new Citibike({ restBase: server.base + '/later', cache: false }).stations();
     });
 
     after(async () => {
@@ -135,5 +136,105 @@ describe('examples/history.js options', () => {
   it('rejects an unknown flag or a bad interval', () => {
     assert.throws(() => history.parse(['--nope']), /Usage/);
     assert.throws(() => history.parse(['--interval', '0']), /Usage/);
+    assert.throws(() => history.parse(['--interval', 'Infinity']), /Usage/);
+    assert.throws(() => history.parse(['--interval', '2147484']), /Usage/);
   });
+
+  it(
+    'fetches fresh feeds on each poll instead of serving the cached response',
+    { skip: hasSqlite ? false : 'node:sqlite is not available' },
+    async () => {
+      const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'citibike-history-cli-'));
+      const dbPath = path.join(tmp, 'history.db');
+      const preloadPath = path.join(tmp, 'preload.js');
+      const infoBody = support.fixture('station_information.json');
+      const firstBody = JSON.stringify(status);
+      const secondBody = JSON.stringify(later);
+
+      // Stub globalThis.fetch so the CLI runs offline against two sequential
+      // responses that both carry ttl: 60. With caching mistakenly left on,
+      // the second poll at 0.05 s returns the cached first response instead of
+      // fetching the updated status.
+      fs.writeFileSync(
+        preloadPath,
+        [
+          'const infoBody = ' + JSON.stringify(infoBody) + ';',
+          'const statuses = [' +
+            JSON.stringify(firstBody) +
+            ', ' +
+            JSON.stringify(secondBody) +
+            '];',
+          'let statusCalls = 0;',
+          'globalThis.fetch = async (url) => {',
+          '  if (String(url).includes("station_information")) {',
+          '    return new Response(infoBody, { status: 200, headers: { "content-type": "application/json" } });',
+          '  }',
+          '  const body = statuses[Math.min(statusCalls, statuses.length - 1)];',
+          '  statusCalls += 1;',
+          '  return new Response(body, { status: 200, headers: { "content-type": "application/json" } });',
+          '};'
+        ].join('\n')
+      );
+
+      try {
+        const script = path.join(__dirname, '..', 'examples', 'history.js');
+        const child = spawn(
+          process.execPath,
+          ['--require', preloadPath, script, '--db', dbPath, '--interval', '0.05'],
+          { stdio: ['ignore', 'pipe', 'pipe'] }
+        );
+
+        let stdout = '';
+        let stderr = '';
+        let polls = 0;
+        let stopped = false;
+
+        const exitCode = await new Promise((resolve, reject) => {
+          const timeout = setTimeout(() => {
+            child.kill('SIGKILL');
+            reject(new Error('history.js timed out\nstdout:\n' + stdout + '\nstderr:\n' + stderr));
+          }, 5000);
+
+          child.stdout.on('data', (chunk) => {
+            stdout += chunk.toString('utf8');
+            polls = (stdout.match(/stations reported since the last poll/g) || []).length;
+            if (polls >= 2 && !stopped) {
+              stopped = true;
+              child.kill('SIGINT');
+            }
+          });
+          child.stderr.on('data', (chunk) => {
+            stderr += chunk.toString('utf8');
+          });
+          child.on('error', (err) => {
+            clearTimeout(timeout);
+            reject(err);
+          });
+          child.on('close', (code) => {
+            clearTimeout(timeout);
+            resolve(code);
+          });
+        });
+
+        assert.equal(exitCode, 0, stderr);
+        const recorded = history.open(dbPath);
+        try {
+          const rows = recorded
+            .prepare('SELECT at, bikes FROM samples WHERE station_id = ? ORDER BY at')
+            .all(first.station_id);
+          assert.deepEqual(
+            rows.map((r) => ({ at: r.at, bikes: r.bikes })),
+            [
+              { at: first.last_reported, bikes: first.num_bikes_available },
+              { at: first.last_reported + 60, bikes: first.num_bikes_available - 1 }
+            ]
+          );
+        } finally {
+          recorded.close();
+        }
+      } finally {
+        fs.rmSync(tmp, { recursive: true, force: true });
+      }
+    }
+  );
 });

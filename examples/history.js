@@ -106,15 +106,24 @@ function busiest(db, limit) {
     .all(limit);
 }
 
+var MAX_INTERVAL_SECONDS = Math.floor(2147483647 / 1000);
+
 function parse(argv) {
   var options = { db: 'citibike-history.db', interval: 60, once: false };
   for (var i = 0; i < argv.length; i++) {
     if (argv[i] === '--once') options.once = true;
     else if (argv[i] === '--db' && argv[i + 1]) options.db = argv[++i];
-    else if (argv[i] === '--interval' && Number(argv[i + 1]) > 0)
-      options.interval = Number(argv[++i]);
-    else
+    else if (argv[i] === '--interval') {
+      var seconds = Number(argv[++i]);
+      if (!Number.isFinite(seconds) || seconds <= 0 || seconds > MAX_INTERVAL_SECONDS) {
+        throw new Error(
+          'Usage: node examples/history.js [--once] [--db FILE] [--interval SECONDS]'
+        );
+      }
+      options.interval = seconds;
+    } else {
       throw new Error('Usage: node examples/history.js [--once] [--db FILE] [--interval SECONDS]');
+    }
   }
   return options;
 }
@@ -122,8 +131,8 @@ function parse(argv) {
 async function main() {
   var options = parse(process.argv.slice(2));
   var db = open(options.db);
-  /** ttl 0: every poll reads the feeds, since the loop already paces itself */
-  var citibike = new Citibike({ ttl: 0 });
+  /** cache: false — every poll reads the feeds, since the loop already paces itself */
+  var citibike = new Citibike({ cache: false });
   var timer = null;
 
   async function poll() {
