@@ -978,7 +978,9 @@ function isSignal(signal: unknown): signal is AbortSignal {
     signal !== null &&
     typeof signal === 'object' &&
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- probing an unknown object
-    typeof (signal as { addEventListener?: unknown }).addEventListener === 'function'
+    typeof (signal as { addEventListener?: unknown }).addEventListener === 'function' &&
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- probing an unknown object
+    typeof (signal as { removeEventListener?: unknown }).removeEventListener === 'function'
   );
 }
 
