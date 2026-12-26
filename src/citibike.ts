@@ -1156,7 +1156,8 @@ function fetchFeed<T extends object>(
   client: Client,
   url: string,
   name: string,
-  options?: Citibike.RequestOptions
+  options?: Citibike.RequestOptions,
+  validate?: (body: Citibike.Feed<object>) => boolean
 ): Promise<Citibike.Feed<T>> {
   const signal = options && options.signal,
     fresh = Boolean(options && options.fresh),
@@ -1178,7 +1179,7 @@ function fetchFeed<T extends object>(
     const sequence = ++requestSequence;
     const started: Promise<Citibike.Feed<object>> = request(client, url)
       .then(function (body): Citibike.Feed<object> {
-        if (!isFeed(body)) {
+        if (!isFeed(body) || (validate && !validate(body))) {
           throw new CitibikeError('EPAYLOAD', 'Unexpected ' + name + ' payload', { url: url });
         }
         // `ttl` comes from the publisher. Only a finite number is used:
@@ -1244,21 +1245,30 @@ function fetchStationFeed(
         ? client.options.stationStatusURL
         : client.options.stationInformationURL,
     url = resolveURL(client, path);
-  return fetchFeed<{ stations: unknown }>(client, url, name, options).then(function (feed) {
-    // A null or non-object entry used to surface as a TypeError from the join
-    // ("reading 'station_id'"), not the documented EPAYLOAD.
-    if (!Array.isArray(feed.data.stations) || !feed.data.stations.every(isPlainEntry)) {
-      // fetchFeed() cached the body before this check. Left there, one bad
-      // 200 (`{"ttl":3600,"data":{}}`) failed every call for the whole ttl
-      // without asking the server again.
-      const cached = client._cache.get(url);
-      if (cached && cached.value === feed) client._cache.delete(url);
-      throw new CitibikeError('EPAYLOAD', 'Unexpected ' + name + ' payload', { url: url });
+  return fetchFeed<{ stations: unknown }>(client, url, name, options, isStationFeed).then(
+    function (feed) {
+      // A generic feed() call for this URL may have cached a non-station
+      // payload before a station reader ran. Evict only that entry.
+      if (!isStationFeed(feed)) {
+        const cached = client._cache.get(url);
+        if (cached && cached.value === feed) client._cache.delete(url);
+        throw new CitibikeError('EPAYLOAD', 'Unexpected ' + name + ' payload', { url: url });
+      }
+      // Field types are the GBFS trust boundary: the entry checks are what we can do here.
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+      return feed as StationInformationFeed | StationStatusFeed;
     }
-    // Field types are the GBFS trust boundary: the entry checks are what we can do here.
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-    return feed as StationInformationFeed | StationStatusFeed;
-  });
+  );
+}
+
+function isStationFeed(feed: Citibike.Feed<object>): boolean {
+  // A null or non-object entry used to surface as a TypeError from the join
+  // ("reading 'station_id'"), not the documented EPAYLOAD.
+  return (
+    'stations' in feed.data &&
+    Array.isArray(feed.data.stations) &&
+    feed.data.stations.every(isPlainEntry)
+  );
 }
 
 function isPlainEntry(entry: unknown): boolean {
