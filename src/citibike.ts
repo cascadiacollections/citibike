@@ -1051,6 +1051,9 @@ async function request(client: Citibike, url: string): Promise<unknown> {
         reject(t.reason);
       }
       if (t.aborted) {
+        // The caller receives the timeout error, so absorb any late rejection
+        // from the already-started step instead of leaking an unhandled one.
+        step.catch(function () {});
         onTimeout();
         return;
       }
