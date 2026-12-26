@@ -201,6 +201,81 @@ describe(
         recorded.close();
       }
     });
+
+    it('stops cleanly on SIGINT while a scheduled poll is in flight', async () => {
+      const cliDb = path.join(dir, 'cli-sigint.db');
+      const preload = path.join(dir, 'mock-slow-fetch.js');
+      const infoBody = support.fixture('station_information.json');
+      const statusBody = support.fixture('station_status.json');
+      fs.writeFileSync(
+        preload,
+        [
+          "'use strict';",
+          'const infoBody = ' + JSON.stringify(infoBody) + ';',
+          'const statusBody = ' + JSON.stringify(statusBody) + ';',
+          'let statusCalls = 0;',
+          'globalThis.fetch = async (url) => {',
+          '  if (String(url).includes("station_information")) {',
+          '    return new Response(infoBody, { status: 200, headers: { "content-type": "application/json" } });',
+          '  }',
+          '  statusCalls += 1;',
+          '  if (statusCalls === 2) {',
+          '    process.stdout.write("SECOND_POLL_IN_FLIGHT\\n");',
+          '    await new Promise((resolve) => setTimeout(resolve, 150));',
+          '  }',
+          '  return new Response(statusBody, { status: 200, headers: { "content-type": "application/json" } });',
+          '};'
+        ].join('\n')
+      );
+
+      const child = spawn(
+        process.execPath,
+        [
+          '--require',
+          preload,
+          path.join(__dirname, '..', 'examples', 'history.js'),
+          '--db',
+          cliDb,
+          '--interval',
+          '0.05'
+        ],
+        { stdio: ['ignore', 'pipe', 'pipe'] }
+      );
+
+      let stdout = '';
+      let stderr = '';
+      let stopped = false;
+      child.stdout.setEncoding('utf8');
+      child.stderr.setEncoding('utf8');
+      child.stdout.on('data', (chunk) => {
+        stdout += chunk;
+        if (stdout.includes('SECOND_POLL_IN_FLIGHT') && !stopped) {
+          stopped = true;
+          child.kill('SIGINT');
+        }
+      });
+      child.stderr.on('data', (chunk) => {
+        stderr += chunk;
+      });
+
+      const code = await new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => {
+          child.kill('SIGKILL');
+          reject(new Error('examples/history.js timed out: ' + stdout + stderr));
+        }, 5000);
+        child.on('error', (err) => {
+          clearTimeout(timeout);
+          reject(err);
+        });
+        child.on('exit', (exitCode) => {
+          clearTimeout(timeout);
+          resolve(exitCode);
+        });
+      });
+
+      assert.equal(code, 0, stderr);
+      assert.equal(stderr, '', 'expected no errors on SIGINT during in-flight poll');
+    });
   }
 );
 
