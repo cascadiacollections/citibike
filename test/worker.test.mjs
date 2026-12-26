@@ -743,6 +743,34 @@ describe('handle()', () => {
         message: 'upstream read failed',
         error: '[unprintable error]'
       });
+
+      app.upstream = () => ({
+        ok: true,
+        status: 200,
+        headers: new Headers(),
+        text: async () => {
+          throw Object.assign(new Error('outer'), { message: Object.create(null) });
+        }
+      });
+      await assertFailure(await app.request('/station_status'), 'upstream read failed');
+      assert.deepEqual(app.logged(app.errors)[4], {
+        message: 'upstream read failed',
+        error: '[unprintable error]'
+      });
+
+      app.upstream = () => ({
+        ok: true,
+        status: 200,
+        headers: new Headers(),
+        text: async () => {
+          throw Object.assign(new Error('outer'), { message: 1n });
+        }
+      });
+      await assertFailure(await app.request('/station_status'), 'upstream read failed');
+      assert.deepEqual(app.logged(app.errors)[5], {
+        message: 'upstream read failed',
+        error: '1'
+      });
       await assertNotCached();
     });
 

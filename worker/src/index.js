@@ -116,7 +116,7 @@ function errorText(err) {
 
 function errorMessage(err) {
   try {
-    return err instanceof Error ? err.message : String(err);
+    return String(err instanceof Error ? err.message : err);
   } catch {
     return '[unprintable error]';
   }
