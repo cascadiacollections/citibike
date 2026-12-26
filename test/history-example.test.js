@@ -239,7 +239,11 @@ describe(
           '--interval',
           '0.05'
         ],
-        { stdio: ['ignore', 'pipe', 'pipe'] }
+        {
+          stdio: ['ignore', 'pipe', 'pipe'],
+          // Node 22 emits ExperimentalWarning for node:sqlite on stderr.
+          env: { ...process.env, NODE_NO_WARNINGS: '1' }
+        }
       );
 
       let stdout = '';
