@@ -8,6 +8,7 @@
 
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
+const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -48,8 +49,8 @@ describe(
       server = await support.start(ROUTES);
       dir = fs.mkdtempSync(path.join(os.tmpdir(), 'citibike-history-'));
       db = history.open(path.join(dir, 'history.db'));
-      now = await new Citibike({ restBase: server.base + '/now', ttl: 0 }).stations();
-      next = await new Citibike({ restBase: server.base + '/later', ttl: 0 }).stations();
+      now = await new Citibike({ restBase: server.base + '/now', cache: false }).stations();
+      next = await new Citibike({ restBase: server.base + '/later', cache: false }).stations();
     });
 
     after(async () => {
@@ -116,6 +117,90 @@ describe(
         0
       );
     });
+
+    it('fetches fresh feeds on every poll instead of serving cached data', async () => {
+      const cliDb = path.join(dir, 'cli-poll.db');
+      const preload = path.join(dir, 'mock-fetch.js');
+      const infoBody = support.fixture('station_information.json');
+      const statusTemplate = JSON.parse(support.fixture('station_status.json'));
+      statusTemplate.ttl = 60;
+      fs.writeFileSync(
+        preload,
+        [
+          "'use strict';",
+          'const infoBody = ' + JSON.stringify(infoBody) + ';',
+          'const statusTemplate = ' + JSON.stringify(statusTemplate) + ';',
+          'let statusCalls = 0;',
+          'globalThis.fetch = async (url) => {',
+          '  if (String(url).includes("station_information")) {',
+          '    return new Response(infoBody, { status: 200, headers: { "content-type": "application/json" } });',
+          '  }',
+          '  const nextStatus = JSON.parse(JSON.stringify(statusTemplate));',
+          '  nextStatus.data.stations[0].last_reported += statusCalls * 60;',
+          '  nextStatus.data.stations[0].num_bikes_available = Math.max(0, nextStatus.data.stations[0].num_bikes_available - statusCalls);',
+          '  statusCalls += 1;',
+          '  return new Response(JSON.stringify(nextStatus), { status: 200, headers: { "content-type": "application/json" } });',
+          '};'
+        ].join('\n')
+      );
+
+      const child = spawn(
+        process.execPath,
+        [
+          '--require',
+          preload,
+          path.join(__dirname, '..', 'examples', 'history.js'),
+          '--db',
+          cliDb,
+          '--interval',
+          '0.05'
+        ],
+        { stdio: ['ignore', 'pipe', 'pipe'] }
+      );
+
+      let stdout = '';
+      let stderr = '';
+      let stopped = false;
+      child.stdout.setEncoding('utf8');
+      child.stderr.setEncoding('utf8');
+      child.stdout.on('data', (chunk) => {
+        stdout += chunk;
+        const polls = (stdout.match(/stations reported since the last poll/g) || []).length;
+        if (polls >= 2 && !stopped) {
+          stopped = true;
+          child.kill('SIGINT');
+        }
+      });
+      child.stderr.on('data', (chunk) => {
+        stderr += chunk;
+      });
+
+      const code = await new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => {
+          child.kill('SIGKILL');
+          reject(new Error('examples/history.js timed out: ' + stdout + stderr));
+        }, 5000);
+        child.on('error', (err) => {
+          clearTimeout(timeout);
+          reject(err);
+        });
+        child.on('exit', (exitCode) => {
+          clearTimeout(timeout);
+          resolve(exitCode);
+        });
+      });
+
+      assert.equal(code, 0, stderr);
+      const recorded = history.open(cliDb);
+      try {
+        const count = recorded
+          .prepare('SELECT COUNT(*) AS n FROM samples WHERE station_id = ?')
+          .get(first.station_id).n;
+        assert.ok(count >= 2, 'expected at least 2 recorded samples across polls, got ' + count);
+      } finally {
+        recorded.close();
+      }
+    });
   }
 );
 
@@ -135,5 +220,7 @@ describe('examples/history.js options', () => {
   it('rejects an unknown flag or a bad interval', () => {
     assert.throws(() => history.parse(['--nope']), /Usage/);
     assert.throws(() => history.parse(['--interval', '0']), /Usage/);
+    assert.throws(() => history.parse(['--interval', 'Infinity']), /Usage/);
+    assert.throws(() => history.parse(['--interval', '2147484']), /Usage/);
   });
 });
