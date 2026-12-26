@@ -100,10 +100,16 @@ function errorText(err) {
       parts.push(current);
       break;
     }
-    const name = current.name ? String(current.name) : 'Error';
-    const message = current instanceof Error ? current.message : String(current);
-    parts.push(name + ': ' + message);
-    current = current.cause;
+    try {
+      const name = current.name ? String(current.name) : 'Error';
+      const message = current instanceof Error ? current.message : String(current);
+      parts.push(name + ': ' + message);
+      current = current.cause;
+    } catch {
+      // A cause can be any value, including an object without a prototype.
+      parts.push('[unprintable error]');
+      break;
+    }
   }
   return parts.join(' | ');
 }
