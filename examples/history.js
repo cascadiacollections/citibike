@@ -112,7 +112,8 @@ function parse(argv) {
   var options = { db: 'citibike-history.db', interval: 60, once: false };
   for (var i = 0; i < argv.length; i++) {
     if (argv[i] === '--once') options.once = true;
-    else if (argv[i] === '--db' && argv[i + 1]) options.db = argv[++i];
+    else if (argv[i] === '--db' && argv[i + 1] && !argv[i + 1].startsWith('--'))
+      options.db = argv[++i];
     else if (
       argv[i] === '--interval' &&
       Number.isFinite(Number(argv[i + 1])) &&

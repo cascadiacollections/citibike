@@ -296,6 +296,10 @@ describe('examples/history.js options', () => {
     });
   });
 
+  it('rejects --db without a filename before --once', () => {
+    assert.throws(() => history.parse(['--db', '--once']), /Usage/);
+  });
+
   it('rejects an unknown flag or a bad interval', () => {
     assert.throws(() => history.parse(['--nope']), /Usage/);
     assert.throws(() => history.parse(['--interval', '0']), /Usage/);
