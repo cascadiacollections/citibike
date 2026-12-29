@@ -510,3 +510,76 @@ test('unprintable fetch rejections still reject with ENETWORK and deliver callba
     assert.ok(result.error.length > 0);
   }
 });
+
+test('getStations() falls back to station_id for colliding unsafe legacy_id values', async function () {
+  const c = client(
+    [
+      { station_id: 'unsafe-a', name: 'A', lat: 40.7, lon: -74 },
+      { station_id: 'unsafe-b', name: 'B', lat: 40.71, lon: -74 },
+      { station_id: 'unsafe-solo-1', name: 'S1', lat: 40.72, lon: -74 },
+      { station_id: 'unsafe-solo-2', name: 'S2', lat: 40.73, lon: -74 }
+    ],
+    [
+      Object.assign(status('unsafe-a'), { legacy_id: '9007199254740992' }),
+      Object.assign(status('unsafe-b'), { legacy_id: '9007199254740993' }),
+      Object.assign(status('unsafe-solo-1'), { legacy_id: '1786375069262703400' }),
+      Object.assign(status('unsafe-solo-2'), { legacy_id: '01786375069262703400' })
+    ]
+  );
+
+  const full = await new Promise(function (resolve) {
+    c.getStations(resolve);
+  });
+  assert.equal(full.ok, true);
+  assert.deepEqual(
+    full.results.map(function (s) {
+      return s.id;
+    }),
+    ['unsafe-a', 'unsafe-b', 1786375069262703400, 1786375069262703400]
+  );
+  assert.equal(full.results[0].nearbyStations[0].id, 'unsafe-b');
+  assert.equal(full.results[1].nearbyStations[0].id, 'unsafe-a');
+
+  const live = await new Promise(function (resolve) {
+    c.getStations({ updateOnly: true }, resolve);
+  });
+  assert.equal(live.ok, true);
+  assert.deepEqual(
+    live.results.map(function (s) {
+      return s.id;
+    }),
+    ['unsafe-a', 'unsafe-b', 1786375069262703400, 1786375069262703400]
+  );
+});
+
+test('getStations() ignores unmatched status entries when checking unsafe legacy_id collisions', async function () {
+  const c = client(
+    [{ station_id: 'matched', name: 'Matched', lat: 40.7, lon: -74 }],
+    [
+      Object.assign(status('matched'), { legacy_id: '9007199254740992' }),
+      Object.assign(status('unmatched'), { legacy_id: '9007199254740993' })
+    ]
+  );
+
+  const full = await new Promise(function (resolve) {
+    c.getStations(resolve);
+  });
+  assert.equal(full.ok, true);
+  assert.deepEqual(
+    full.results.map(function (s) {
+      return s.id;
+    }),
+    [9007199254740992]
+  );
+
+  const live = await new Promise(function (resolve) {
+    c.getStations({ updateOnly: true }, resolve);
+  });
+  assert.equal(live.ok, true);
+  assert.deepEqual(
+    live.results.map(function (s) {
+      return s.id;
+    }),
+    ['matched', 'unmatched']
+  );
+});
