@@ -729,7 +729,7 @@ type StationStatusFeed = Citibike.Feed<{ stations: Citibike.GbfsStationStatus[] 
  */
 interface Client extends Citibike {
   readonly _cache: Map<string, { value: Citibike.Feed<object>; expires: number }>;
-  readonly _pending: Map<string, Promise<Citibike.Feed<object>>>;
+  readonly _pending: Map<string, { promise: Promise<Citibike.Feed<object>>; sequence: number }>;
   readonly _generation: { value: number };
   readonly _applied: Map<string, number>;
 }
@@ -1176,7 +1176,7 @@ function fetchFeed<T extends object>(
 
   // `fresh` opts out of the shared request too: joining one already in
   // flight returned the data it was asked to skip.
-  let pending = fresh ? undefined : client._pending.get(url);
+  let pending = fresh ? undefined : client._pending.get(url)?.promise;
   if (!pending) {
     const sequence = ++requestSequence;
     const started: Promise<Citibike.Feed<object>> = request(client, url)
@@ -1200,6 +1200,10 @@ function fetchFeed<T extends object>(
           return body;
         }
         client._applied.set(url, sequence);
+        // Drop an older in-flight request so later callers cannot coalesce
+        // onto data older than what this request just applied.
+        const active = client._pending.get(url);
+        if (active && active.sequence < sequence) client._pending.delete(url);
         if (useCache && ttl > 0) {
           client._cache.set(url, { value: body, expires: Date.now() + ttl * 1000 });
         } else {
@@ -1208,9 +1212,9 @@ function fetchFeed<T extends object>(
         return body;
       })
       .finally(function () {
-        if (client._pending.get(url) === started) client._pending.delete(url);
+        if (client._pending.get(url)?.promise === started) client._pending.delete(url);
       });
-    if (!fresh) client._pending.set(url, started);
+    if (!fresh) client._pending.set(url, { promise: started, sequence: sequence });
     pending = started;
   }
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- in-flight request for this same URL
