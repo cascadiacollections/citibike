@@ -171,6 +171,42 @@ test('an older request landing after a fresh one does not put its older answer b
   assert.equal((await c2.feed('a')).data.v, 2);
 });
 
+test('a caller arriving after a fresh ttl:0 response does not join an older in-flight request', async function () {
+  let version = 0;
+  const gates = [];
+  const c = new Citibike({
+    restBase: 'http://x',
+    fetch: async function () {
+      const seen = ++version;
+      await new Promise(function (resolve) {
+        gates.push(resolve);
+      });
+      return {
+        ok: true,
+        status: 200,
+        text: async function () {
+          return JSON.stringify({ last_updated: seen, ttl: 0, data: { v: seen } });
+        }
+      };
+    }
+  });
+
+  const first = c.feed('a');
+  await tick();
+  const fresh = c.feed('a', { fresh: true });
+  await tick();
+  gates[1]();
+  assert.equal((await fresh).data.v, 2);
+
+  const afterFresh = c.feed('a');
+  await tick();
+  assert.equal(gates.length, 3);
+  gates[2]();
+  assert.equal((await afterFresh).data.v, 3);
+  gates[0]();
+  assert.equal((await first).data.v, 1);
+});
+
 test('getStations() leaves out stations with infinite or out-of-range coordinates', async function () {
   // JSON.parse reads 1e400 as Infinity. An infinite latitude walked the
   // neighbour search off the end of its list and failed the whole call;
