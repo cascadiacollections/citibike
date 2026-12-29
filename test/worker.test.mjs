@@ -186,7 +186,12 @@ describe('compactStatus()', () => {
     const compact = compactStatus({
       data: {
         stations: flags.map((f, i) => {
-          return { station_id: 's' + i, legacy_id: String(i), is_installed: f[0], is_renting: f[1] };
+          return {
+            station_id: 's' + i,
+            legacy_id: String(i),
+            is_installed: f[0],
+            is_renting: f[1]
+          };
         })
       }
     });
