@@ -619,3 +619,24 @@ test('getStations() ignores unmatched status entries when checking unsafe legacy
     ['matched', 'unmatched']
   );
 });
+
+test('a finite ttl that overflows milliseconds to Infinity is not cached forever', async function () {
+  let calls = 0;
+  const c = new Citibike({
+    restBase: 'http://x',
+    fetch: async function () {
+      calls += 1;
+      return {
+        ok: true,
+        status: 200,
+        text: async function () {
+          return JSON.stringify({ last_updated: calls, ttl: 1e306, data: { v: calls } });
+        }
+      };
+    }
+  });
+
+  assert.equal((await c.feed('a')).data.v, 1);
+  assert.equal((await c.feed('a')).data.v, 2);
+  assert.equal(calls, 2);
+});

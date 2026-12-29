@@ -1204,8 +1204,9 @@ function fetchFeed<T extends object>(
         // onto data older than what this request just applied.
         const active = client._pending.get(url);
         if (active && active.sequence < sequence) client._pending.delete(url);
-        if (useCache && ttl > 0) {
-          client._cache.set(url, { value: body, expires: Date.now() + ttl * 1000 });
+        const expires = Date.now() + ttl * 1000;
+        if (useCache && ttl > 0 && Number.isFinite(expires)) {
+          client._cache.set(url, { value: body, expires });
         } else {
           client._cache.delete(url);
         }
