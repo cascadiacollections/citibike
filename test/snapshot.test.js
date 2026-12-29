@@ -187,6 +187,30 @@ describe('buildRows()', () => {
       message: 'Duplicate station id 72'
     });
   });
+
+  it('should fall back to station_id for distinct stations colliding on an unsafe legacyId', () => {
+    const rows = buildRows([
+      station({ id: 'unsafe-a', legacyId: 9007199254740992 }),
+      station({ id: 'unsafe-b', legacyId: 9007199254740992 }),
+      station({ id: 'unsafe-solo', legacyId: 1786375069262703400 }),
+      station({ id: 'unsafe-ignored', legacyId: 1786375069262703400, name: '' })
+    ]);
+    assert.deepEqual(
+      rows.map((r) => r[0]),
+      [1786375069262703400, 'unsafe-a', 'unsafe-b']
+    );
+  });
+
+  it('should still throw for duplicate station entries sharing an unsafe legacyId', () => {
+    assert.throws(
+      () =>
+        buildRows([
+          station({ id: 'same-id', legacyId: 9007199254740992 }),
+          station({ id: 'same-id', legacyId: 9007199254740992 })
+        ]),
+      { message: 'Duplicate station id 9007199254740992' }
+    );
+  });
 });
 
 describe('snapshot()', () => {
