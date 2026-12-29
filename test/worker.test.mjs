@@ -131,15 +131,24 @@ describe('compactStatus()', () => {
           { station_id: 'alpha2', legacy_id: '' },
           { station_id: 'overflow', legacy_id: '9'.repeat(309) },
           { station_id: 'unsafe-a', legacy_id: '9007199254740992' },
-          { station_id: 'unsafe-b', legacy_id: '9007199254740993' }
+          { station_id: 'unsafe-b', legacy_id: '9007199254740993' },
+          { station_id: 'unsafe-solo-1', legacy_id: '1786375069262703400', num_bikes_available: 1 },
+          {
+            station_id: 'unsafe-solo-2',
+            legacy_id: '01786375069262703400',
+            num_bikes_available: 3
+          }
         ]
       }
     });
-    // Numbers first, in order; then strings.
+    // Numbers first, in order; then strings. Colliding unsafe legacy IDs fall
+    // back to station_id, while non-colliding ones stay numeric (keeping the
+    // last duplicate for the same canonical digit string).
     assert.deepEqual(
       compact.s.map((row) => row[0]),
-      [9, 100, 'alpha', 'alpha2', 'overflow', 'unsafe-a', 'unsafe-b', 'zeta']
+      [9, 100, 1786375069262703400, 'alpha', 'alpha2', 'overflow', 'unsafe-a', 'unsafe-b', 'zeta']
     );
+    assert.equal(compact.s[2][1], 3);
   });
 
   it('should write whole numbers for counts and 0 for missing ones', () => {
