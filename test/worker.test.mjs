@@ -209,6 +209,21 @@ describe('compactStatus()', () => {
     assert.deepEqual(compactStatus({ data: { stations } }).s, [[8, 0, 0, 0, 0]]);
   });
 
+  it('should skip entries without a valid station_id even when they have a legacy_id', () => {
+    const compact = compactStatus({
+      data: {
+        stations: [
+          { legacy_id: '7', num_bikes_available: 2 },
+          { station_id: '', legacy_id: '8', num_bikes_available: 3 },
+          { station_id: { toString: 0 }, legacy_id: '9', num_bikes_available: 4 },
+          { station_id: '', legacy_id: '9007199254740992', num_bikes_available: 1 },
+          { station_id: 'real', legacy_id: '9007199254740993', num_bikes_available: 5 }
+        ]
+      }
+    });
+    assert.deepEqual(compact.s, [[9007199254740992, 5, 0, 0, 0]]);
+  });
+
   it('should skip empty entries and entries without an id, and keep the last duplicate', () => {
     const compact = compactStatus({
       data: {
