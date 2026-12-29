@@ -14,6 +14,7 @@
 
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
+const { spawnSync } = require('node:child_process');
 const fs = require('fs');
 const path = require('path');
 
@@ -292,6 +293,35 @@ describe('tolerance fixtures', () => {
     const flags = status.data.stations.map((station) => station.is_installed);
     assert.ok(flags.indexOf(true) !== -1);
     assert.ok(flags.indexOf(1) !== -1);
+  });
+});
+
+describe('CLI options', () => {
+  const script = path.join(__dirname, '..', 'scripts', 'gbfs-validate.js');
+
+  function runCli(args) {
+    return spawnSync(process.execPath, [script].concat(args), {
+      encoding: 'utf8',
+      // Keep any unfixed missing-value path off the live GBFS network.
+      env: Object.assign({}, process.env, { GBFS_URL: 'http://127.0.0.1:1/gbfs.json' })
+    });
+  }
+
+  it('should reject missing values for --report, --version, and --url', () => {
+    const cases = [
+      [['--report'], /Missing value for --report/],
+      [['--report', '--help'], /Missing value for --report/],
+      [['--version'], /Missing value for --version/],
+      [['--version', '--write-baseline'], /Missing value for --version/],
+      // --version invalid keeps origin/main offline if parseArgs ignores missing --url.
+      [['--version', 'invalid', '--url'], /Missing value for --url/],
+      [['--url', '--help'], /Missing value for --url/]
+    ];
+    cases.forEach(([args, pattern]) => {
+      const result = runCli(args);
+      assert.equal(result.status, 1, args.join(' '));
+      assert.match(result.stderr, pattern, args.join(' '));
+    });
   });
 });
 
