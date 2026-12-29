@@ -75,15 +75,34 @@ function hasCoordinates(lat, lon) {
  * id or usable coordinates are left out. Throws if two stations share an id.
  */
 function buildRows(all) {
+  var usable = all.filter(function (s) {
+    return (
+      hasCoordinates(s.latitude, s.longitude) &&
+      (typeof s.id === 'string' || typeof s.id === 'number') &&
+      Boolean(s.id) &&
+      typeof s.name === 'string' &&
+      Boolean(s.name)
+    );
+  });
+
+  // Fall back to station_id when distinct stations share an unsafe integer
+  // legacyId (which may be distinct raw IDs rounded to the same IEEE 754
+  // double). Non-colliding unsafe IDs stay numeric to match the Worker.
+  var unsafeOwner = new Map();
+  var collidedUnsafe = new Set();
+  usable.forEach(function (s) {
+    if (typeof s.legacyId !== 'number' || Number.isSafeInteger(s.legacyId)) return;
+    var owner = unsafeOwner.get(s.legacyId);
+    if (owner === undefined) unsafeOwner.set(s.legacyId, s.id);
+    else if (owner !== s.id) collidedUnsafe.add(s.legacyId);
+  });
+
   var stations = [];
   // A Set: in a plain object, ids such as "toString" were already "seen", and
   // the refresh failed with "Duplicate station id".
   var seen = new Set();
-  all.forEach(function (s) {
-    if (!hasCoordinates(s.latitude, s.longitude)) return;
-    if (typeof s.id !== 'string' && typeof s.id !== 'number') return;
-    if (!s.id || typeof s.name !== 'string' || !s.name) return;
-    var id = s.legacyId !== null ? s.legacyId : s.id;
+  usable.forEach(function (s) {
+    var id = s.legacyId !== null && !collidedUnsafe.has(s.legacyId) ? s.legacyId : s.id;
     var key = String(id);
     if (seen.has(key)) throw new Error('Duplicate station id ' + key);
     seen.add(key);
