@@ -151,6 +151,25 @@ describe('compactStatus()', () => {
     assert.equal(compact.s[2][1], 3);
   });
 
+  it('should stringify numeric station_id fallbacks so they match stations.json and do not collide with legacy_id', () => {
+    const compact = compactStatus({
+      data: {
+        stations: [
+          { station_id: 72, num_bikes_available: 1 },
+          { station_id: 'other', legacy_id: '72', num_bikes_available: 5 },
+          { station_id: 9007199254740992, legacy_id: '9007199254740992', num_bikes_available: 2 },
+          { station_id: 'collide', legacy_id: '9007199254740993', num_bikes_available: 4 }
+        ]
+      }
+    });
+    assert.deepEqual(compact.s, [
+      [72, 5, 0, 0, 0],
+      ['72', 1, 0, 0, 0],
+      ['9007199254740992', 2, 0, 0, 0],
+      ['collide', 4, 0, 0, 0]
+    ]);
+  });
+
   it('should write whole numbers for counts and 0 for missing ones', () => {
     const compact = compactStatus({
       data: { stations: [{ station_id: 'a', num_bikes_available: 2.7, num_docks_available: '4' }] }

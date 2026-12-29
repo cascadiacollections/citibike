@@ -83,11 +83,14 @@ export function compactStatus(feed) {
   for (let i = 0; i < parsed.length; i++) {
     const st = parsed[i][0];
     const parsedLegacy = parsed[i][1];
+    const fallback = idOf(st.station_id);
     const id =
       Number.isFinite(parsedLegacy) && !collided.has(parsedLegacy)
         ? parsedLegacy
-        : idOf(st.station_id);
-    if (id === null || id === '') continue;
+        : fallback !== null && fallback !== ''
+          ? String(fallback)
+          : null;
+    if (id === null) continue;
     byId.set(id, [
       id,
       whole(st.num_bikes_available, COUNT_MAX),
