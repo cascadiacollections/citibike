@@ -186,7 +186,7 @@ describe('compactStatus()', () => {
     const compact = compactStatus({
       data: {
         stations: flags.map((f, i) => {
-          return { station_id: 's', legacy_id: String(i), is_installed: f[0], is_renting: f[1] };
+          return { station_id: 's' + i, legacy_id: String(i), is_installed: f[0], is_renting: f[1] };
         })
       }
     });
@@ -194,6 +194,14 @@ describe('compactStatus()', () => {
       compact.s.map((row) => row[4]),
       [1, 1, 0, 0, 0]
     );
+  });
+
+  it('should keep only the last status when a station changes legacy ID', () => {
+    const stations = [
+      { station_id: 'dup', legacy_id: '7' },
+      { station_id: 'dup', legacy_id: '8' }
+    ];
+    assert.deepEqual(compactStatus({ data: { stations } }).s, [[8, 0, 0, 0, 0]]);
   });
 
   it('should skip empty entries and entries without an id, and keep the last duplicate', () => {

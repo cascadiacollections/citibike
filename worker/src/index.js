@@ -48,6 +48,13 @@ export function compactStatus(feed) {
   const list = feed && feed.data && Array.isArray(feed.data.stations) ? feed.data.stations : null;
   if (!list) throw new Error('Unexpected station_status payload');
 
+  // Match getStations: stale rows must not contribute legacy IDs or collisions.
+  const latest = new Map();
+  for (let i = 0; i < list.length; i++) {
+    const key = idOf(list[i]?.station_id);
+    if (key !== null && key !== '') latest.set(String(key), i);
+  }
+
   // Track unsafe numeric legacy_ids by canonical digit string so distinct
   // values that round to the same IEEE 754 double fall back to station_id
   // instead of colliding and dropping a station. Non-colliding unsafe IDs
@@ -58,6 +65,8 @@ export function compactStatus(feed) {
   for (let i = 0; i < list.length; i++) {
     const st = list[i];
     if (!st) continue;
+    const key = idOf(st.station_id);
+    if (key !== null && key !== '' && latest.get(String(key)) !== i) continue;
     const legacy = idOf(st.legacy_id);
     const legacyText = legacy !== null ? String(legacy) : '';
     const parsedLegacy = /^\d+$/.test(legacyText) ? Number(legacyText) : Number.NaN;
