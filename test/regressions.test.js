@@ -474,6 +474,18 @@ test('headers option overrides default headers case-insensitively without duplic
 });
 
 test('unprintable fetch rejections still reject with ENETWORK and deliver callback errors', async function () {
+  const throwingCause = {};
+  Object.defineProperty(throwingCause, 'message', {
+    get: function () {
+      throw new Error('cause getter boom');
+    }
+  });
+  const throwingMessage = {};
+  Object.defineProperty(throwingMessage, 'message', {
+    get: function () {
+      throw new Error('message getter boom');
+    }
+  });
   const unprintable = [
     Object.create(null),
     {
@@ -482,7 +494,9 @@ test('unprintable fetch rejections still reject with ENETWORK and deliver callba
       }
     },
     new TypeError('fetch failed', { cause: { message: Object.create(null) } }),
-    Object.assign(new Error('outer'), { message: Object.create(null) })
+    Object.assign(new Error('outer'), { message: Object.create(null) }),
+    new TypeError('fetch failed', { cause: throwingCause }),
+    throwingMessage
   ];
 
   for (const reason of unprintable) {

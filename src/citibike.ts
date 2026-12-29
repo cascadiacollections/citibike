@@ -1032,13 +1032,19 @@ async function request(client: Citibike, url: string): Promise<unknown> {
       );
     }
     // fetch() reports "fetch failed" and keeps the useful part in `cause`.
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-    const e = error as { message?: unknown; cause?: { message?: unknown } } | null | undefined;
-    const causeMessage = e && e.cause && typeof e.cause === 'object' ? e.cause.message : undefined;
-    const message =
-      (typeof causeMessage === 'string' && causeMessage) ||
-      (e && typeof e.message === 'string' && e.message) ||
-      describeError(error);
+    let message: string;
+    try {
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+      const e = error as { message?: unknown; cause?: { message?: unknown } } | null | undefined;
+      const causeMessage =
+        e && e.cause && typeof e.cause === 'object' ? e.cause.message : undefined;
+      message =
+        (typeof causeMessage === 'string' && causeMessage) ||
+        (e && typeof e.message === 'string' && e.message) ||
+        describeError(error);
+    } catch {
+      message = describeError(error);
+    }
     return new CitibikeError('ENETWORK', message, { url: url, cause: error });
   }
 
