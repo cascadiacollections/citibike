@@ -48,14 +48,36 @@ export function compactStatus(feed) {
   const list = feed && feed.data && Array.isArray(feed.data.stations) ? feed.data.stations : null;
   if (!list) throw new Error('Unexpected station_status payload');
 
-  const byId = new Map();
+  // Track unsafe numeric legacy_ids by canonical digit string so distinct
+  // values that round to the same IEEE 754 double fall back to station_id
+  // instead of colliding and dropping a station. Non-colliding unsafe IDs
+  // stay numeric so live rows still join against site/data/stations.json.
+  const unsafeRaw = new Map();
+  const collided = new Set();
+  const parsed = [];
   for (let i = 0; i < list.length; i++) {
     const st = list[i];
     if (!st) continue;
     const legacy = idOf(st.legacy_id);
-    const parsedLegacy =
-      legacy !== null && /^\d+$/.test(String(legacy)) ? Number(legacy) : Number.NaN;
-    const id = Number.isFinite(parsedLegacy) ? parsedLegacy : idOf(st.station_id);
+    const legacyText = legacy !== null ? String(legacy) : '';
+    const parsedLegacy = /^\d+$/.test(legacyText) ? Number(legacyText) : Number.NaN;
+    if (Number.isFinite(parsedLegacy) && !Number.isSafeInteger(parsedLegacy)) {
+      const canonical = legacyText.replace(/^0+(?=\d)/, '');
+      const prev = unsafeRaw.get(parsedLegacy);
+      if (prev === undefined) unsafeRaw.set(parsedLegacy, canonical);
+      else if (prev !== canonical) collided.add(parsedLegacy);
+    }
+    parsed.push([st, parsedLegacy]);
+  }
+
+  const byId = new Map();
+  for (let i = 0; i < parsed.length; i++) {
+    const st = parsed[i][0];
+    const parsedLegacy = parsed[i][1];
+    const id =
+      Number.isFinite(parsedLegacy) && !collided.has(parsedLegacy)
+        ? parsedLegacy
+        : idOf(st.station_id);
     if (id === null || id === '') continue;
     byId.set(id, [
       id,
