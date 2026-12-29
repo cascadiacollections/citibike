@@ -129,14 +129,16 @@ describe('compactStatus()', () => {
           { station_id: 'alpha', legacy_id: 'not-a-number' },
           { station_id: 'y', legacy_id: '9' },
           { station_id: 'alpha2', legacy_id: '' },
-          { station_id: 'overflow', legacy_id: '9'.repeat(309) }
+          { station_id: 'overflow', legacy_id: '9'.repeat(309) },
+          { station_id: 'unsafe-a', legacy_id: '9007199254740992' },
+          { station_id: 'unsafe-b', legacy_id: '9007199254740993' }
         ]
       }
     });
     // Numbers first, in order; then strings.
     assert.deepEqual(
       compact.s.map((row) => row[0]),
-      [9, 100, 'alpha', 'alpha2', 'overflow', 'zeta']
+      [9, 100, 'alpha', 'alpha2', 'overflow', 'unsafe-a', 'unsafe-b', 'zeta']
     );
   });
 
