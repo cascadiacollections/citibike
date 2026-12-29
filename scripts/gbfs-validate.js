@@ -289,6 +289,11 @@ function writeSummary(markdown) {
   fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, markdown);
 }
 
+function requireValue(flag, value) {
+  if (!value || value.startsWith('--') || value === '-h') fail('Missing value for ' + flag);
+  return value;
+}
+
 function parseArgs(argv) {
   var out = {
     writeBaseline: false,
@@ -300,9 +305,9 @@ function parseArgs(argv) {
   for (var i = 0; i < argv.length; i++) {
     var arg = argv[i];
     if (arg === '--write-baseline') out.writeBaseline = true;
-    else if (arg === '--report') out.report = argv[++i];
-    else if (arg === '--version') out.version = argv[++i];
-    else if (arg === '--url') out.url = argv[++i];
+    else if (arg === '--report') out.report = requireValue(arg, argv[++i]);
+    else if (arg === '--version') out.version = requireValue(arg, argv[++i]);
+    else if (arg === '--url') out.url = requireValue(arg, argv[++i]);
     else if (arg === '--help' || arg === '-h') out.help = true;
     else fail('Unknown argument ' + arg);
   }
