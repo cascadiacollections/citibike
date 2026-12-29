@@ -1712,20 +1712,49 @@ function buildStations(
   });
   const listed = new Set<string>();
 
-  let active = 0;
-  const results: Citibike.LegacyStation[] = [];
+  // Track unsafe numeric legacy_ids by canonical digit string so distinct
+  // values that round to the same IEEE 754 double fall back to station_id
+  // instead of colliding in results and nearbyStations. Non-colliding unsafe
+  // IDs stay numeric for compatibility with existing feeds and snapshots.
+  const entries: {
+    key: string | null;
+    st: Citibike.GbfsStationStatus;
+    meta: Citibike.GbfsStationInformation | undefined;
+    legacy: number | null;
+  }[] = [];
+  const unsafeRaw = new Map<number, string>();
+  const collided = new Set<number>();
 
   status.data.stations.forEach(function (entry) {
     const key = stationKey(entry.station_id);
     if (key !== null && listed.has(key)) return;
     if (key !== null) listed.add(key);
     const st = (key !== null && latest.get(key)) || entry;
-    const isActive = flag(st.is_installed) && flag(st.is_renting),
-      legacy = legacyId(st);
+    const meta = info && key !== null ? infoById.get(key) : undefined;
+    if (info && !meta) return; // status for a station not (yet) in station_information
+    const legacy = legacyId(st);
+    if (legacy !== null && !Number.isSafeInteger(legacy)) {
+      const canonical = String(st.legacy_id).replace(/^0+(?=\d)/, '');
+      const prev = unsafeRaw.get(legacy);
+      if (prev === undefined) unsafeRaw.set(legacy, canonical);
+      else if (prev !== canonical) collided.add(legacy);
+    }
+    entries.push({ key: key, st: st, meta: meta, legacy: legacy });
+  });
+
+  let active = 0;
+  const results: Citibike.LegacyStation[] = [];
+
+  entries.forEach(function (item) {
+    const key = item.key,
+      st = item.st,
+      meta = item.meta,
+      legacy = item.legacy;
+    const isActive = flag(st.is_installed) && flag(st.is_renting);
     const station: Citibike.LegacyStation = {
       // A numeric station_id becomes its string, as in stations(). Anything
       // that is no id at all is passed on as served, as before.
-      id: legacy !== null ? legacy : key !== null ? key : st.station_id,
+      id: legacy !== null && !collided.has(legacy) ? legacy : key !== null ? key : st.station_id,
       stationId: key !== null ? key : st.station_id,
       status: isActive ? 'Active' : 'Not In Service',
       // Read like stations() reads them: a virtual station has no
@@ -1737,9 +1766,7 @@ function buildStations(
       lastReported: st.last_reported
     };
 
-    if (info) {
-      const meta = key !== null ? infoById.get(key) : undefined;
-      if (!meta) return; // status for a station not (yet) in station_information
+    if (meta) {
       station.label = meta.name;
       station.shortName = meta.short_name;
       station.latitude = meta.lat;
