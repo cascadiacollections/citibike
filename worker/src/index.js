@@ -66,7 +66,7 @@ export function compactStatus(feed) {
     const st = list[i];
     if (!st) continue;
     const key = idOf(st.station_id);
-    if (key !== null && key !== '' && latest.get(String(key)) !== i) continue;
+    if (key === null || key === '' || latest.get(String(key)) !== i) continue;
     const legacy = idOf(st.legacy_id);
     const legacyText = legacy !== null ? String(legacy) : '';
     const parsedLegacy = /^\d+$/.test(legacyText) ? Number(legacyText) : Number.NaN;
