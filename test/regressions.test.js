@@ -640,3 +640,24 @@ test('a finite ttl that overflows milliseconds to Infinity is not cached forever
   assert.equal((await c.feed('a')).data.v, 2);
   assert.equal(calls, 2);
 });
+
+test('getStations() gives a capacity that is not a whole number as undefined, not as served', async function () {
+  const c = client(
+    [
+      { station_id: 's1', name: 's1', lat: 40.7, lon: -74, capacity: '39' },
+      { station_id: 's2', name: 's2', lat: 40.8, lon: -74, capacity: 39 }
+    ],
+    [status('s1'), status('s2')]
+  );
+  const data = await new Promise(function (resolve) {
+    c.getStations(null, resolve);
+  });
+  assert.equal(data.ok, true);
+  const byId = Object.fromEntries(
+    data.results.map(function (s) {
+      return [s.id, s.capacity];
+    })
+  );
+  assert.equal(byId.s1, undefined);
+  assert.equal(byId.s2, 39);
+});
