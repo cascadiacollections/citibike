@@ -1776,7 +1776,9 @@ function buildStations(
       station.shortName = meta.short_name;
       station.latitude = meta.lat;
       station.longitude = meta.lon;
-      station.capacity = meta.capacity;
+      // The same whole-number check as stations(): a string or negative
+      // capacity from the feed is undefined here, not passed on as served.
+      station.capacity = capacityOf(meta.capacity) ?? undefined;
       station.stationAddress = typeof meta.address === 'string' ? meta.address : '';
     }
 
